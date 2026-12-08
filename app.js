@@ -72,7 +72,8 @@
   const sources = refs => '<div class="sources">' + refs.map(external).join("") + "</div>";
   const nav = [
     ["inici", "Tauler d’estudi", "home"], ["banc", "Banc d’exercicis", "list"], ["simulacres", "Simulacres", "timer"],
-    ["practics", "Supòsits pràctics", "briefcase"], ["temari", "Temari i recursos", "book"], ["quadern", "Quadern personal", "note"],
+    ["desenvolupament", "Desenvolupament breu", "pen"], ["practics", "Supòsits pràctics", "briefcase"],
+    ["temari", "Temari i recursos", "book"], ["quadern", "Quadern personal", "note"],
     ["progres", "Estadístiques", "chart"]
   ];
   const modeNames = { exam: "Mode examen", study: "Mode estudi" };
@@ -165,10 +166,12 @@
       ["bookmark", "rose", Object.keys(data.favorites).length, "Exercicis desats"]
     ];
     const testCount = allItems().filter(item => item.type === "multiple_choice").length;
+    const writtenCount = allItems().filter(item => item.type === "written").length;
     const caseCount = allItems().filter(item => item.type === "practical_case").length;
     const cards = [
-      ["list", "green", "Banc d’exercicis", testCount + " preguntes test, exercicis redactats i casos per practicar al teu ritme.", "Obre el banc", "#banc"],
+      ["list", "green", "Banc d’exercicis", testCount + " preguntes de test del temari general i específic.", "Obre el banc", "#banc"],
       ["timer", "blue", "Simulacre teòric", "Tria les preguntes i el temps. En mode examen veuràs la correcció en lliurar.", "Configura el simulacre", "#simulacres"],
+      ["pen", "blue", "Desenvolupament breu", writtenCount + " preguntes curtes del temari específic amb resposta model i rúbrica.", "Practica el desenvolupament", "#desenvolupament"],
       ["briefcase", "peach", "Supòsits pràctics", caseCount + " casos per aplicar els coneixements amb editor, rúbrica i resposta model.", "Explora els supòsits", "#practics"]
     ];
     return '<section class="hero"><div class="hero-picture" aria-hidden="true"></div><div class="hero-content">' +
@@ -186,8 +189,18 @@
         : cardEmpty("target", "Comença amb el temari", "Fes una primera pràctica per identificar quins temes vols reforçar.", link("Explora els 60 temes", "#temari", "text-link"))) + "</div></section></div>";
   }
 
-  function topicsOptions(active) {
-    return option("", "Tots els temes", active) + B.topics.map(topic => option(topic.id, topic.id + " · " + topic.title, active)).join("");
+  function topicInScope(id, scope) {
+    if (scope === "general") return id <= 12;
+    if (scope === "especific") return id >= 13;
+    return true;
+  }
+  function scopeOptions(active = "") {
+    return option("", "Tot el temari", active) + option("general", "General · temes 1–12", active) +
+      option("especific", "Específic · temes 13–60", active);
+  }
+  function topicsOptions(active, scope, placeholder = "Tots els temes") {
+    return option("", placeholder, active) + B.topics.filter(topic => topicInScope(topic.id, scope))
+      .map(topic => option(topic.id, topic.id + " · " + topic.title, active)).join("");
   }
   function labelSelect(name, label, options) {
     return '<label class="field"><span>' + h(label) + '</span><select name="' + name + '">' + options + "</select></label>";
@@ -208,7 +221,8 @@
     const f = transient.bankFilters;
     const { perItem } = overview();
     const query = norm(f.q);
-    const items = allItems().filter(item => (!f.type || item.type === f.type) && (!f.topic || item.topic_ids.includes(Number(f.topic))) &&
+    const items = allItems().filter(item => topicInScope(item.topic_ids[0], f.scope) &&
+      (!f.type || item.type === f.type) && (!f.topic || item.topic_ids.includes(Number(f.topic))) &&
       (!f.domain || item.domain === f.domain) && (!f.difficulty || item.difficulty === f.difficulty) &&
       (!f.source || item.source_refs.some(source => source.document === f.source)) &&
       (!query || norm([item.title, item.prompt, item.context, item.domain, ...item.topic_ids.map(id => topicById(id)?.title)].join(" ")).includes(query)) &&
@@ -229,10 +243,11 @@
     const options = (entries, active, empty) => option("", empty, active) + Object.entries(entries).map(([id, title]) => option(id, title, active)).join("");
     const documents = [...new Set(allItems().flatMap(item => item.source_refs.map(source => source.document)))].sort((a, b) => a.localeCompare(b, "ca"));
     return header("Banc d’exercicis", "Cerca per tema, tipus o dificultat i practica al teu ritme.") +
-      '<form id="bank-filters" class="panel panel-pad filters"><div class="filter-grid">' +
+      '<form id="bank-filters" class="panel panel-pad filters"><div class="filter-grid bank-main-filters">' +
       '<label class="field search-field"><span>Cerca</span><span class="search-input">' + icon("search", 18) +
       '<input type="search" name="q" placeholder="Cerca un exercici…"' + attr("value", f.q) + "></span></label>" +
-      labelSelect("topic", "Tema", topicsOptions(f.topic || "")) +
+      labelSelect("scope", "Part del temari", scopeOptions(f.scope)) +
+      labelSelect("topic", "Tema", topicsOptions(f.topic || "", f.scope)) +
       labelSelect("type", "Tipus", options(S.types, f.type, "Tots els tipus")) +
       labelSelect("difficulty", "Dificultat", options(S.difficulty, f.difficulty, "Tots els nivells")) + '</div>' +
       '<details class="filter-extra"' + (f.domain || f.source || f.status || f.order === "aleatori" ? " open" : "") + '><summary>Més filtres i ordenació</summary><div class="filter-grid">' +
@@ -242,6 +257,14 @@
       labelSelect("order", "Ordre", option("tema", "Per tema", f.order) + option("aleatori", "Aleatori", f.order)) + "</div></details>" +
       btn("Restableix filtres", "reset-filters", "text-link") + '</form><div id="bank-results">' + bankResults() + "</div>";
   }
+  function development() {
+    const items = allItems().filter(item => item.type === "written" && item.topic_ids[0] >= 13);
+    items.sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
+    return header("Desenvolupament breu", "Respon preguntes curtes del temari específic. En lliurar, consulta l’esquema i la resposta model i avalua’t amb la rúbrica.") +
+      '<div class="callout">' + square("pen", "blue") + '<div><strong>Pràctica de la part teòrica</strong>' +
+      '<p>L’extensió, el temps i la puntuació de cada pregunta són orientatius.</p></div></div>' +
+      '<div class="exercise-stack section">' + items.map(itemCard).join("") + "</div>";
+  }
   function practical() {
     return header("Supòsits pràctics", "Practica decisions tècniques d’acció comunitària a partir de casos situats a l’Anoia.") +
       '<div class="callout">' + square("briefcase", "peach") + '<div><strong>Prova pràctica · 40 punts</strong><p>Mínim oficial de 20 punts. En cada cas, la rúbrica i el temps suggerit són orientatius.</p></div></div>' +
@@ -250,16 +273,17 @@
   function simulation() {
     return header("Simulacres", "Prepara una sessió amb el nombre de preguntes, els temes i el temps que necessites.") +
       '<div class="sim-grid"><form id="sim-form" class="panel panel-pad"><h2>Configura el simulacre</h2><div class="form-grid">' +
-      labelSelect("kind", "Tipus de prova", option("test", "Teòrica · tipus test", "test") + option("written", "Teòrica · resposta redactada") +
+      labelSelect("kind", "Tipus de prova", option("test", "Teòrica · tipus test", "test") + option("written", "Teòrica · desenvolupament breu") +
         option("practical_case", "Pràctica · supòsit") + option("combined", "Combinada · test i supòsit")) +
       labelSelect("mode", "Mode", option("exam", "Mode examen", "exam") + option("study", "Mode estudi")) +
-      '<div id="sim-test-controls" class="form-grid wide">' + labelSelect("topic", "Tema del test", topicsOptions("")) +
+      '<div id="sim-test-controls" class="form-grid wide">' + labelSelect("scope", "Part del temari", scopeOptions()) +
+      labelSelect("topic", "Tema del test", topicsOptions("")) +
       labelSelect("difficulty", "Dificultat del test", option("", "Tots els nivells", "") + Object.entries(S.difficulty).map(([id, name]) => option(id, name)).join("")) +
       '<details class="wide"><summary>Combina diversos temes</summary><div class="actions">' +
-      labelSelect("extraTopic", "Tema addicional", option("", "Tria un tema", "") + B.topics.map(topic => option(topic.id, topic.id + " · " + topic.title)).join("")) +
+      labelSelect("extraTopic", "Tema addicional", topicsOptions("", "", "Tria un tema")) +
       btn("Afegeix el tema", "add-topic", "button secondary compact", "", "plus") + '</div><div class="actions" id="extra-topics"></div></details>' +
       '<label class="field"><span>Nombre de preguntes</span><input type="number" name="count" min="1" value="10" required><small id="sim-availability"></small></label></div>' +
-      '<label class="field" id="sim-item-control" hidden><span>Exercici redactat</span><select name="item"></select></label>' +
+      '<label class="field" id="sim-item-control" hidden><span>Pregunta curta</span><select name="item"></select></label>' +
       '<label class="field"><span>Temps (minuts, opcional)</span><input type="number" name="minutes" min="1" max="240" placeholder="Sense límit"><small>Durada de pràctica configurable.</small></label>' +
       '</div><div class="actions"><button type="submit" class="button primary">' + icon("timer", 18) + ' Inicia el simulacre</button>' +
       (data.session ? link("Reprèn la sessió", "#sessio", "text-link") : "") + '</div></form>' +
@@ -271,6 +295,13 @@
   function updateSimulation() {
     const form = document.querySelector("#sim-form");
     if (!form) return;
+    const scope = form.elements.scope.value;
+    if (scope !== (form.dataset.scope || "")) {
+      form.dataset.scope = scope;
+      form.elements.topic.innerHTML = topicsOptions(form.elements.topic.value, scope);
+      form.elements.extraTopic.innerHTML = topicsOptions("", scope, "Tria un tema");
+      for (const id of transient.extraTopics) if (!topicInScope(id, scope)) transient.extraTopics.delete(id);
+    }
     const config = new FormData(form);
     const kind = config.get("kind");
     const hasTest = ["test", "combined"].includes(kind);
@@ -283,17 +314,21 @@
     form.querySelector("#sim-availability").textContent = count + (count === 1 ? " pregunta disponible" : " preguntes disponibles");
     form.querySelector("#extra-topics").innerHTML = [...transient.extraTopics].map(id => btn("Tema " + id + " · Treu", "remove-topic", "button quiet compact",
       String(id), "close", attr("aria-label", "Treu el tema " + id + " · " + topicById(id).title))).join("");
-    form.querySelector("#sim-item-control").hidden = kind === "test";
+    const itemControl = form.querySelector("#sim-item-control");
+    itemControl.hidden = kind === "test";
+    itemControl.querySelector("span").textContent = kind === "written" ? "Pregunta curta" : "Supòsit pràctic";
     const type = kind === "written" ? kind : "practical_case";
-    const options = allItems().filter(item => item.type === type);
-    const pick = form.elements.item.value;
-    form.elements.item.innerHTML = options.map(item => option(item.id, item.title, pick)).join("");
+    const options = allItems().filter(item => item.type === type).sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
+    const itemSelect = form.elements.namedItem("item");
+    const pick = itemSelect.value;
+    itemSelect.innerHTML = options.map(item => option(item.id, "Tema " + item.topic_ids[0] + " · " + item.title, pick)).join("");
     form.querySelector('[type="submit"]').disabled = (hasTest && !count) || (kind !== "test" && !options.length);
   }
   function testCandidates(config) {
     const topics = new Set(transient.extraTopics);
     if (config.get("topic")) topics.add(Number(config.get("topic")));
-    return allItems().filter(item => item.type === "multiple_choice" && (!topics.size || item.topic_ids.some(id => topics.has(id))) &&
+    return allItems().filter(item => item.type === "multiple_choice" && topicInScope(item.topic_ids[0], config.get("scope")) &&
+      (!topics.size || item.topic_ids.some(id => topics.has(id))) &&
       (!config.get("difficulty") || item.difficulty === config.get("difficulty")));
   }
 
@@ -310,24 +345,23 @@
           B.ref("pess", "Palanca 3 · acció comunitària i prevenció")
         ]) + '</section><section class="section"><div class="section-head"><h2>Notes de revisió</h2></div><div class="exercise-stack">' +
         B.alerts.map(alert => '<article class="panel panel-pad"><h3>' + h(alert.title) + "</h3><p>" + h(alert.text) + "</p>" + external(alert.source) + "</article>").join("") +
-        '</div><p class="muted small">Banc inicial · versió ' + B.version + ' · revisió editorial de la mostra el 01/12/2026.</p></section>';
+        '</div><p class="muted small">Banc d’exercicis · versió ' + h(B.version) + ' · revisió editorial del ' + h(date(B.reviewedAt)) + '.</p></section>';
     }
     const topic = topicById(detail);
     if (topic) {
       const exercises = allItems().filter(item => item.topic_ids.includes(topic.id));
       const related = exercises.filter(item => item.topic_ids[0] !== topic.id);
-      const group = key => B.alerts.find(alert => alert.title.startsWith(key));
-      const alert = topic.id === 17 ? group("Tema 17") : topic.id === 35 ? group("Diagnosi") : null;
+      const alert = B.alerts.find(alert => alert.topicId === topic.id);
       return link("Torna al temari", "#temari", "text-link back-link") + header("Tema " + topic.id, topic.title, btn("Afegeix una nota", "note", "button secondary", "tema-" + topic.id, "note")) +
         '<div class="badges">' + badge(topic.id <= 12 ? "Temari general" : "Temari específic", "green") + badge(topic.domain.title) + '</div>' +
         (alert ? '<div class="callout section">' + square("circle", "peach") + '<div><strong>' + h(alert.title) + '</strong><p>' + h(alert.text) + "</p></div></div>" : "") +
         '<section class="section panel panel-pad"><h2>' + (exercises.length ? "Fonts per estudiar aquest tema" : "Fonts inicials per preparar aquest tema") + "</h2>" +
         sources([B.ref("bases", "Base cinquena · temari"), ...topic.references]) + '</section><section class="section"><div class="section-head"><h2>Exercicis vinculats</h2>' +
-        '<p>' + (exercises.length ? exercises.length + " a la mostra, " + related.length + " de transversals." : "Tema pendent de cobertura al banc inicial.") + '</p></div>' +
+        '<p>' + (exercises.length ? countText(exercises.length, "exercici", "exercicis") + " · " + countText(related.length, "transversal", "transversals") : "Tema pendent de cobertura al banc.") + '</p></div>' +
         '<div class="exercise-stack">' + exercises.map(itemCard).join("") + "</div></section>";
     }
     return header("Temari i recursos", "Els 12 temes generals i els 48 temes específics de la plaça PLACI.", link("Fonts i criteris", "#temari/fonts", "button secondary", "file")) +
-      '<div class="callout">' + square("book") + '<div><strong>Índex complet · 60 temes</strong><p>Cada tema indica els exercicis de la mostra i les fonts disponibles.</p></div></div>' +
+      '<div class="callout">' + square("book") + '<div><strong>Índex complet · 60 temes</strong><p>Cada tema indica els exercicis vinculats i les fonts disponibles.</p></div></div>' +
       '<label class="field topic-search section"><span>Cerca al temari</span><span class="search-input">' + icon("search", 18) +
       '<input type="search" id="topic-query" placeholder="Número o paraula clau…"' + attr("value", transient.topicQuery) + '></span></label>' +
       '<div class="topic-blocks" id="topic-results">' + topicResults() + "</div>";
@@ -593,7 +627,8 @@
     accrue();
     const [page, detail] = view();
     shell(page);
-    const pages = { inici: dashboard, banc: bank, simulacres: simulation, practics: practical, temari: topicPage, quadern: notebook, progres: statistics, sessio: sessionPage, correccio: resultPage };
+    const pages = { inici: dashboard, banc: bank, simulacres: simulation, desenvolupament: development, practics: practical,
+      temari: topicPage, quadern: notebook, progres: statistics, sessio: sessionPage, correccio: resultPage };
     main.innerHTML = (Object.hasOwn(pages, page) ? pages[page] : dashboard)(detail);
     document.title = (nav.find(([route]) => route === page)?.[1] || "Preparació PLACI") + " · Oposicions Anoia";
     if (page === "simulacres") updateSimulation();
@@ -819,7 +854,7 @@
       const candidates = ["test", "combined"].includes(kind) ? S.shuffled(testCandidates(config)).slice(0, count) : [];
       const item = kind === "test" ? null : itemById(config.get("item"));
       if (item) candidates.push(item);
-      const names = { test: "Simulacre teòric", written: "Simulacre de resposta redactada", practical_case: "Simulacre pràctic", combined: "Simulacre combinat" };
+      const names = { test: "Simulacre teòric", written: "Simulacre de desenvolupament breu", practical_case: "Simulacre pràctic", combined: "Simulacre combinat" };
       return start(candidates, { mode: config.get("mode"), minutes: Number(config.get("minutes")), title: names[kind], origin: "simulacres" });
     }
     if (form.id === "note-form") {
@@ -859,6 +894,10 @@
     const input = event.target;
     if (input.form?.id === "sim-form") updateSimulation();
     if (input.form?.id === "bank-filters" && input.name !== "q") {
+      if (input.name === "scope") {
+        const topic = input.form.elements.topic;
+        topic.innerHTML = topicsOptions(topic.value, input.value);
+      }
       transient.bankFilters = Object.fromEntries(new FormData(input.form));
       if (input.name === "order" && input.value === "aleatori") transient.randomOrder = new Map(S.shuffled(allItems()).map((item, index) => [item.id, index]));
       document.querySelector("#bank-results").innerHTML = bankResults();

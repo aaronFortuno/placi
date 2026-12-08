@@ -10,10 +10,31 @@ const PLACI_BANK = (() => {
     diagnosi: ["Diagnosi de l’exclusió social a l’Anoia · resum executiu (2020)", "Document territorial històric", "https://www.anoia.cat/wp-content/uploads/2025/01/ResumExecutiu_Anoia_15062020.pdf"],
     pess: ["Pla estratègic de serveis socials 2021–2024", "Pla institucional", "https://dretssocials.gencat.cat/web/.content/03ambits_tematics/15serveissocials/pla_estrategic_serveis_socials/Pla_estrategic_serveis_socials_catalunya_NOU/01_Plana_principal/1.-2020-12-29-Pla-estrategic-de-serveis-socials-2021-2024.pdf"],
     constitucio: ["Constitució espanyola", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-1978-31229"],
+    estatut: ["Estatut d’autonomia de Catalunya · Llei orgànica 6/2006", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2006-13087"],
+    comarca: ["Decret legislatiu 4/2003 · Organització comarcal de Catalunya", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=DOGC-f-2003-90015"],
+    hisenda: ["Reial decret legislatiu 2/2004 · Hisendes locals", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2004-4214"],
+    trebep: ["Reial decret legislatiu 5/2015 · Estatut bàsic de l’empleat públic", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2015-11719"],
+    incompatibilitats: ["Llei 53/1984 · Incompatibilitats del personal públic", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-1985-151"],
+    transparencia: ["Llei 19/2014 · Transparència, accés a la informació pública i bon govern", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2015-470"],
+    rgpd: ["Reglament (UE) 2016/679 · Reglament general de protecció de dades", "Text en català · APDCAT", "https://apdcat.gencat.cat/web/.content/03-documentacio/Reglament_general_de_proteccio_de_dades/documents/RGPD-Cat.pdf"],
     procediment: ["Llei 39/2015 · Procediment administratiu comú", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2015-10565"],
     socials: ["Llei 12/2007 · Serveis socials", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2007-19189"],
+    igualtatEfectiva: ["Llei 17/2015 · Igualtat efectiva de dones i homes", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2015-9676"],
+    politiquesGenere: ["La regidoria d’igualtat i polítiques de gènere", "Diputació de Barcelona", "https://formawiki.diba.cat/pub/electes/6a44f7cc_la_regidoria_d_igualtat_i_politiques_de_genere/print.html"],
+    noDiscriminacio: ["Llei 19/2020 · Igualtat de tracte i no-discriminació", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2021-1663"],
+    violenciaMasclista: ["Llei 5/2008 · Dret de les dones a erradicar la violència masclista", "Text consolidat amb la Llei 17/2020", "https://www.boe.es/buscar/act.php?id=BOE-A-2008-9294"],
+    lgbtiVigent: ["Llei 13/2025 · Drets de les persones LGBTI i erradicació de l’LGBTI-fòbia", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2026-8073"],
+    lgbtiDerogada: ["Llei 11/2014 · Drets de les persones LGBTI", "Norma derogada · fitxa del BOE", "https://www.boe.es/buscar/doc.php?id=BOE-A-2014-11990"],
+    acollida: ["Llei 10/2010 · Acollida de les persones immigrades i retornades", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2010-9107"],
+    decretAcollida: ["Decret 150/2014 · Serveis d’acollida", "Text del DOGC", "https://www.ccbages.cat/wp-content/uploads/2023/08/1.1.2-Decret-150-2014.pdf"],
+    primeraAcollida: ["Servei de primera acollida", "Generalitat de Catalunya", "https://dretssocials.gencat.cat/ca/ambits_tematics/migracions-refugi/acollida/servei-primera-acollida/"],
+    estrategiaJove: ["Estratègia catalana per a l’acollida i la inclusió dels infants i joves emigrats sols", "Generalitat de Catalunya", "https://dretssocials.gencat.cat/ca/ambits_tematics/infancia_i_adolescencia/estrategiacatalanaacollida/"],
+    avaluacio: ["Què és avaluar?", "Ivàlua · Tipus d’avaluació", "https://www.ivalua.cat/en/node/51"],
     subvencions: ["Llei 38/2003 · General de subvencions", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2003-20977"],
+    reglamentSubvencions: ["Reglament de la Llei general de subvencions", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2006-13371"],
     contractes: ["Llei 9/2017 · Contractes del sector públic", "Normativa consolidada", "https://www.boe.es/buscar/act.php?id=BOE-A-2017-12902"],
+    guiaMediacio: ["Guia de mediació ciutadana", "Diputació de Barcelona", "https://www.diba.cat/c/document_library/get_file?groupId=7294824&uuid=b7972ed9-2fb0-4038-93ff-915af15efb86"],
+    mediacioAnoia: ["Mediació i convivència", "Consell Comarcal de l’Anoia", "https://www.anoia.cat/departaments/ciutadania-i-convivencia/servei-de-mediacio-ciutadana/"],
     codi: ["Codi de serveis socials a Catalunya", "Índex normatiu", "https://portaljuridic.gencat.cat/ca/normativa/dret-a-catalunya/Codis-legislacio/codi-de-Serveis-socials-catalunya/"],
     igualtat: ["Codi d’igualtat de drets i feminisme de Catalunya", "Índex normatiu", "https://portaljuridic.gencat.cat/ca/normativa/dret-a-catalunya/Codis-legislacio/Codi-Igualtat-Drets-Feminime-Catalunya/"],
     consell: ["Anoia Inclusiva · Consell Comarcal de l’Anoia", "Recursos institucionals", "https://www.anoia.cat/departaments/ciutadania-i-convivencia/anoia-inclusiva/"],
@@ -160,15 +181,19 @@ const PLACI_BANK = (() => {
     ["Estructura i coherència", 3], ["Terminologia tècnica", 2],
     ["Relació entre conceptes", 2], ["Aplicació al lloc", 3], ["Claredat i síntesi", 2]
   ];
+  const shortRubric = [
+    ["Exactitud conceptual i normativa", 8], ["Resposta al que es pregunta", 6],
+    ["Argumentació o aplicació", 4], ["Claredat i síntesi", 2]
+  ];
   const caseRubric = [
     ["Anàlisi del problema i del context", 6], ["Diagnosi i evidències", 5],
     ["Objectius i coherència de la intervenció", 5], ["Metodologia, participació i inclusió", 7],
     ["Coordinació i governança", 5], ["Planificació, recursos i viabilitat", 4],
     ["Seguiment, indicadors i avaluació", 5], ["Ètica, drets i protecció de dades", 3]
   ];
-  const written = (item, indicators) => ({
+  const written = (item, indicators, criteria = item.type === "practical_case" ? caseRubric : outlineRubric) => ({
     ...item, ...review, domain: domainFor(item.topic_ids[0]).title,
-    rubric: (item.type === "practical_case" ? caseRubric : outlineRubric).map(
+    rubric: criteria.map(
       ([criterion, max_points], index) => ({ criterion, max_points, indicator: indicators[index] }))
   });
   items.push(
@@ -218,6 +243,14 @@ const PLACI_BANK = (() => {
     }, ["Identifica barreres del projecte existent.", "Preveu l’evidència disponible i la que cal obtenir.", "Relaciona canvis amb el resultat esperat.", "Inclou diversitat de veu, accés i participació.", "Defineix el suport de l’ETAC i compromisos per agent.", "Proposa un pilot viable en sis sessions.", "Preveu base de comparació i seguiment en dos moments.", "Aplica minimització i evita excloure per canal."])
   );
 
+  const short = (item, indicators) => written({ ...item, type: "written" }, indicators, shortRubric);
+  const additions = [
+    ...PLACI_GENERAL_TEST(mc, ref), ...PLACI_SPECIFIC_TEST(mc, ref), ...PLACI_SHORT_ANSWERS(short, ref)
+  ];
+  items.push(...additions.map(item => ({
+    ...item, reviewed_at: "2026-12-08", review_scope: "Revisió editorial i contrast amb les fonts indicades."
+  })));
+
   const studyTopics = PLACI_TOPICS.map(topic => {
     const available = items.filter(item => item.topic_ids.includes(topic.id));
     const direct = items.filter(item => item.topic_ids[0] === topic.id);
@@ -234,10 +267,11 @@ const PLACI_BANK = (() => {
   });
 
   const alerts = [
-    { title: "Tema 17 · període del PESS", text: "L’especificació identifica un fitxer d’apunts amb el període 2021–2025. El document institucional consultat correspon a 2021–2024. Queda pendent contrastar el contingut dels apunts.", source: ref("pess", "Palanca 3") },
-    { title: "Diagnosi de l’Anoia · abast temporal", text: "La diagnosi es va elaborar entre juliol de 2019 i maig de 2020 amb dades d’anys previs. Les dades publicades i les percepcions recollides s’han de contextualitzar en aquell període.", source: ref("diagnosi", "Introducció, p. 3", "#page=3") },
+    { topicId: 17, title: "Tema 17 · període del PESS", text: "L’especificació identifica un fitxer d’apunts amb el període 2021–2025. El document institucional consultat correspon a 2021–2024. Queda pendent contrastar el contingut dels apunts.", source: ref("pess", "Palanca 3") },
+    { topicId: 23, title: "Tema 23 · canvi de normativa LGBTI", text: "L’enunciat del temari cita la Llei 11/2014. La Llei 13/2025 la va derogar amb efectes de 20 de gener de 2026. Els exercicis indiquen quan es refereixen a la normativa vigent.", source: ref("lgbtiVigent", "Disposició derogatòria i disposició final cinquena", "#dd") },
+    { topicId: 35, title: "Diagnosi de l’Anoia · abast temporal", text: "La diagnosi es va elaborar entre juliol de 2019 i maig de 2020 amb dades d’anys previs. Les dades publicades i les percepcions recollides s’han de contextualitzar en aquell període.", source: ref("diagnosi", "Introducció, p. 3", "#page=3") },
     { title: "Eina de criteris inclusius · datació", text: "L’especificació l’identifica amb l’any 2023 i la versió pública enllaçada té un nom de fitxer datat el 15/10/2024. La mostra referencia la versió pública.", source: ref("eina", "Versió pública del Consell Comarcal") },
     { title: "Apunts de temari pendents d’incorporar", text: "La carpeta del projecte conté l’especificació. Per ampliar la mostra cal incorporar i indexar els nou fitxers d’apunts, i contrastar-los amb les fonts primàries.", source: ref("codi", "Fonts públiques de normativa social") }
   ];
-  return { version: "0.1.0", items, topics: studyTopics, domains, alerts, ref };
+  return { version: "0.2.0", reviewedAt: "2026-12-08", items, topics: studyTopics, domains, alerts, ref };
 })();

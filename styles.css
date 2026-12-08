@@ -113,7 +113,7 @@ main:focus { outline: none; }
 .metric strong, .metric span:not(.square) { display: block; }
 .metric strong { font-size: 1.34rem; letter-spacing: -.04em; line-height: 1.2; }
 .metric span:not(.square) { color: var(--muted); font-size: .81rem; margin-top: .15rem; }
-.study-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
+.study-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .85rem; }
 .study-card { display: flex; flex-direction: column; align-items: flex-start; background: var(--white); border: 1px solid var(--line); border-radius: .76rem; padding: 1.02rem 1.08rem; box-shadow: var(--shadow); }
 .study-card h3 { margin-top: .64rem; }
 .study-card p { color: var(--muted); margin: .35rem 0 .62rem; font-size: .89rem; }
@@ -145,6 +145,7 @@ main:focus { outline: none; }
 .badge { display: inline-block; max-width: 100%; font-size: .78rem; padding: .18rem .56rem; border-radius: 999px; font-weight: 650; }
 .form-grid, .filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; align-items: start; }
 .filter-grid { grid-template-columns: 1.25fr 1.3fr 1fr 1fr; }
+.bank-main-filters { grid-template-columns: 1.25fr 1fr 1.25fr 1fr 1fr; }
 .wide { grid-column: 1 / -1; }
 .field { display: grid; gap: .33rem; min-width: 0; }
 .field > span:first-child { font-size: .91rem; font-weight: 650; }
@@ -258,6 +259,7 @@ dialog::backdrop { background: #10291ec0; }
   .shell { grid-template-columns: 13rem minmax(0, 1fr); }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .study-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .shell { grid-template-columns: minmax(0, 1fr); }

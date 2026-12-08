@@ -2,7 +2,7 @@
 
 const PLACI_STUDY = (() => {
   const key = "placi-study-v1";
-  const types = { multiple_choice: "Tipus test", written: "Resposta redactada", practical_case: "Supòsit pràctic" };
+  const types = { multiple_choice: "Tipus test", written: "Desenvolupament breu", practical_case: "Supòsit pràctic" };
   const difficulty = { mitjana: "Mitjana", mitjana_alta: "Mitjana-alta", alta: "Alta", repte: "Repte" };
   const marks = { repassar: "Repassar", dubte: "Dubte", important: "Important", dominada: "Dominada" };
   const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
