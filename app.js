@@ -31,6 +31,8 @@
     note: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h3m-3 5h3m-3 5h3m6-9h4m-4 4h4"/>',
     chart: '<path d="M4 3v17h17M8 15v2m4-6v6m4-9v9m4-13v13"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
+    "study-empty": '<circle cx="12" cy="12" r="8"/>',
+    "study-half": '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor"/>',
     target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".7"/>',
     bookmark: '<path d="M6 4h12v17l-6-4-6 4z"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 2.8m0 3h.01"/>',
@@ -71,13 +73,21 @@
   const external = source => '<a class="source" href="' + h(source.url) + '" target="_blank" rel="noopener noreferrer">' + icon("file", 17) + '<span><strong>' + h(source.document) + "</strong><small>" + h([source.kind, source.location].filter(Boolean).join(" · ")) + "</small></span></a>";
   const sources = refs => '<div class="sources">' + refs.map(external).join("") + "</div>";
   const nav = [
-    ["inici", "Tauler d’estudi", "home"], ["banc", "Banc d’exercicis", "list"], ["simulacres", "Simulacres", "timer"],
+    ["inici", "Tauler d’estudi", "home"], ["mapa", "Mapa d’estudi", "map"],
+    ["banc", "Banc d’exercicis", "list"], ["simulacres", "Simulacres", "timer"],
     ["desenvolupament", "Desenvolupament breu", "pen"], ["practics", "Supòsits pràctics", "briefcase"],
     ["temari", "Temari i recursos", "book"], ["quadern", "Quadern personal", "note"],
     ["progres", "Estadístiques", "chart"]
   ];
   const modeNames = { exam: "Mode examen", study: "Mode estudi" };
   const resultStatus = { correct: "Encert", wrong: "Error", blank: "En blanc" };
+  const studyStatus = {
+    0: { name: "Pendent", plural: "pendents", glyph: "study-empty" },
+    50: { name: "En estudi", plural: "en estudi", glyph: "study-half" },
+    100: { name: "Treballat", plural: "treballats", glyph: "check" }
+  };
+  const topicLevel = topic => data.topicProgress[topic.id] || 0;
+  const nextLevel = level => S.topicLevels[(S.topicLevels.indexOf(level) + 1) % S.topicLevels.length];
   const view = () => {
     const [page, detail = ""] = location.hash.slice(1).split("/");
     return [page || "inici", detail];
@@ -154,6 +164,65 @@
       '<span><strong>' + h(entry.title) + '</strong><small>' + h(date(entry.completedAt)) + ' · ' + h(modeNames[entry.mode] || "Mode estudi") + '</small></span><b>' +
       (entry.parts.some(part => part.type !== "test" && !part.evaluated) ? "Pendent" : fmt(entry.score) + " / " + h(entry.max)) + "</b></a>").join("") + "</div>";
   }
+  function studySummary() {
+    const levels = B.topics.map(topicLevel);
+    const percent = Math.round(levels.reduce((sum, level) => sum + level, 0) * 10 / levels.length) / 10;
+    return '<div class="study-summary"><div class="study-summary-meter"><div class="split"><span>Progrés del temari</span><strong>' +
+      fmt(percent) + '%</strong></div><progress max="100" value="' + percent + '" aria-label="Progrés del temari"></progress></div>' +
+      '<ul class="study-legend" aria-label="Estats d’estudi">' + S.topicLevels.map(level => {
+        const status = studyStatus[level];
+        const count = levels.filter(value => value === level).length;
+        return '<li data-level="' + level + '" title="' + status.name + ' · ' + level + '%">' +
+          icon(status.glyph, 16) + '<span>' + count + ' ' + h(count === 1 ? status.name.toLocaleLowerCase("ca") : status.plural) + '</span></li>';
+      }).join("") + "</ul></div>";
+  }
+  function studyCellLabel(topic, level) {
+    const next = nextLevel(level);
+    return "Tema " + topic.id + " · " + topic.title + " " + studyStatus[level].name + ", " + level + "%. El següent estat és " + studyStatus[next].name + ".";
+  }
+  const studyLevelMarkup = level => icon(studyStatus[level].glyph, 16) + "<span>" + level + "%</span>";
+  function studyGroupCount(domain) {
+    let done = 0;
+    for (let topicId = domain.start; topicId <= domain.end; topicId++) {
+      if (data.topicProgress[topicId] === 100) done++;
+    }
+    return done + " de " + (domain.end - domain.start + 1) + " treballats";
+  }
+  function studyMap() {
+    const groups = B.domains.map(domain => {
+      const tiles = B.topics.filter(topic => topic.domain === domain).map(topic => {
+        const level = topicLevel(topic);
+        return '<button class="study-tile" type="button" data-action="study-topic" data-id="' + topic.id + '" data-level="' + level + '"' +
+          attr("title", topic.title) + attr("aria-label", studyCellLabel(topic, level)) + '><span class="study-tile-top"><strong>' + topic.id +
+          '</strong><span class="study-tile-level" aria-hidden="true">' + studyLevelMarkup(level) + '</span></span><span class="study-tile-name">' +
+          h(topic.shortTitle) + '</span></button>';
+      }).join("");
+      return '<section class="study-group panel"><div class="study-group-head">' + square(domain.icon, domain.tone) +
+        '<div><h3>' + h(domain.title) + '</h3><span class="study-group-count">' + studyGroupCount(domain) +
+        '</span></div></div><div class="study-tiles">' + tiles + "</div></section>";
+    });
+    return header("Mapa d’estudi", "Cada toc avança l’estat. Si tornes a tocar un tema treballat, el marques com a pendent.") +
+      '<div class="study-map-status panel panel-pad"><p class="study-cycle"><span>Pendent <b>0%</b></span><i aria-hidden="true">→</i>' +
+      '<span>En estudi <b>50%</b></span><i aria-hidden="true">→</i><span>Treballat <b>100%</b></span></p>' +
+      '<div data-study-summary>' + studySummary() + '</div></div><span class="screen-reader-only" id="study-announcement" role="status"></span>' +
+      '<section class="section study-map-general"><div class="section-head"><h2>Temari general</h2></div>' + groups[0] + "</section>" +
+      '<section class="section"><div class="section-head"><h2>Temari específic</h2></div><div class="study-map-groups">' +
+      groups.slice(1).join("") + "</div></section>";
+  }
+  function cycleStudyTopic(button) {
+    const topic = topicById(button.dataset.id);
+    if (!topic) return;
+    const level = nextLevel(topicLevel(topic));
+    if (level) data.topicProgress[topic.id] = level;
+    else delete data.topicProgress[topic.id];
+    persist();
+    button.dataset.level = level;
+    button.setAttribute("aria-label", studyCellLabel(topic, level));
+    button.querySelector(".study-tile-level").innerHTML = studyLevelMarkup(level);
+    button.closest(".study-group").querySelector(".study-group-count").textContent = studyGroupCount(topic.domain);
+    main.querySelector("[data-study-summary]").innerHTML = studySummary();
+    main.querySelector("#study-announcement").textContent = "Tema " + topic.id + ". " + studyStatus[level].name + ", " + level + "%.";
+  }
   function dashboard() {
     const stats = overview();
     const successful = stats.attempts.filter(attempt => attempt.status === "correct").length;
@@ -181,7 +250,9 @@
       link("Consulta el temari", "#temari", "button hero-secondary") + "</div></div></section>" +
       '<section class="section"><div class="section-head split"><h2>El teu progrés</h2>' + link("Veure estadístiques", "#progres", "text-link") + '</div><div class="metrics">' +
       metrics.map(([glyph, tone, number, name]) => '<div class="metric">' + square(glyph, tone) + '<div><strong>' + h(number) + '</strong><span>' + h(name) + "</span></div></div>").join("") +
-      '</div></section><section class="section"><div class="section-head"><h2>Tria com vols practicar</h2></div><div class="study-cards">' +
+      '</div><div class="panel panel-pad study-dashboard"><div class="split study-dashboard-header"><h3>Mapa d’estudi</h3>' +
+      link("Obre el mapa", "#mapa", "text-link", "map") + '</div>' + studySummary() + '</div></section>' +
+      '<section class="section"><div class="section-head"><h2>Tria com vols practicar</h2></div><div class="study-cards">' +
       cards.map(([glyph, tone, title, copy, label, href]) => '<article class="study-card">' + square(glyph, tone) + "<h3>" + h(title) + "</h3><p>" + h(copy) + "</p>" + link(label, href, "text-link") + "</article>").join("") +
       '</div></section><div class="dashboard-lower section"><section><div class="section-head"><h2>Activitat recent</h2></div><div class="panel panel-pad">' + recent(data.history.slice(-3).reverse()) +
       '</div></section><section><div class="section-head"><h2>Proper repàs</h2></div><div class="panel panel-pad">' +
@@ -361,7 +432,8 @@
         '<div class="exercise-stack">' + exercises.map(itemCard).join("") + "</div></section>";
     }
     return header("Temari i recursos", "Els 12 temes generals i els 48 temes específics de la plaça PLACI.", link("Fonts i criteris", "#temari/fonts", "button secondary", "file")) +
-      '<div class="callout">' + square("book") + '<div><strong>Índex complet · 60 temes</strong><p>Cada tema indica els exercicis vinculats i les fonts disponibles.</p></div></div>' +
+      '<div class="callout topic-index-callout">' + square("book") + '<div><strong>Índex complet · 60 temes</strong><p>Cada tema indica els exercicis vinculats i les fonts disponibles.</p></div>' +
+      link("Obre el mapa d’estudi", "#mapa", "text-link", "map") + '</div>' +
       '<label class="field topic-search section"><span>Cerca al temari</span><span class="search-input">' + icon("search", 18) +
       '<input type="search" id="topic-query" placeholder="Número o paraula clau…"' + attr("value", transient.topicQuery) + '></span></label>' +
       '<div class="topic-blocks" id="topic-results">' + topicResults() + "</div>";
@@ -409,7 +481,7 @@
           btn("Suprimeix", "remove-card-ask", "text-link", card.id) + "</div></article>").join("")
           : cardEmpty("cards", "Cap targeta", "Crea preguntes curtes per practicar la recuperació de memòria.")) + "</div>";
     } else {
-      panel = '<div class="panel panel-pad"><h2>Dades personals</h2><p>El progrés es desa en aquest navegador. La còpia JSON inclou el quadern, els resultats, els esborranys, la sessió activa i el banc importat.</p><div class="actions">' +
+      panel = '<div class="panel panel-pad"><h2>Dades personals</h2><p>El progrés es desa en aquest navegador. La còpia JSON inclou el mapa d’estudi, el quadern, els resultats, els esborranys, la sessió activa i el banc importat.</p><div class="actions">' +
         btn("Exporta la còpia JSON", "export-user", "button primary", "", "download") + btn("Importa una còpia", "import-user", "button secondary", "", "upload") +
         btn("Exporta resultats i notes en CSV", "export-csv", "button secondary", "", "download") + '</div></div><div class="panel panel-pad section"><h2>Banc d’exercicis</h2>' +
         '<p>La importació afegeix exercicis pel seu identificador. Els exercicis de la mostra es mantenen com a referència de la versió ' + B.version + '.</p><div class="actions">' +
@@ -627,7 +699,7 @@
     accrue();
     const [page, detail] = view();
     shell(page);
-    const pages = { inici: dashboard, banc: bank, simulacres: simulation, desenvolupament: development, practics: practical,
+    const pages = { inici: dashboard, mapa: studyMap, banc: bank, simulacres: simulation, desenvolupament: development, practics: practical,
       temari: topicPage, quadern: notebook, progres: statistics, sessio: sessionPage, correccio: resultPage };
     main.innerHTML = (Object.hasOwn(pages, page) ? pages[page] : dashboard)(detail);
     document.title = (nav.find(([route]) => route === page)?.[1] || "Preparació PLACI") + " · Oposicions Anoia";
@@ -743,6 +815,7 @@
   document.addEventListener("click", event => {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
+    if (button.dataset.action === "study-topic") return cycleStudyTopic(button);
     const target = button.dataset.id;
     const item = itemById(target);
     const session = data.session;

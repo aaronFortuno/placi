@@ -5,9 +5,11 @@ const PLACI_STUDY = (() => {
   const types = { multiple_choice: "Tipus test", written: "Desenvolupament breu", practical_case: "Supòsit pràctic" };
   const difficulty = { mitjana: "Mitjana", mitjana_alta: "Mitjana-alta", alta: "Alta", repte: "Repte" };
   const marks = { repassar: "Repassar", dubte: "Dubte", important: "Important", dominada: "Dominada" };
+  const topicLevels = [0, 50, 100];
   const id = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
   const now = () => new Date().toISOString();
-  const fresh = () => ({ schema: 1, notes: {}, favorites: {}, marks: {}, cards: [], drafts: {}, history: [], bank: [], session: null, font: 1 });
+  const fresh = () => ({ schema: 1, notes: {}, favorites: {}, marks: {}, topicProgress: {},
+    cards: [], drafts: {}, history: [], bank: [], session: null, font: 1 });
   const isObject = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
   const isText = value => typeof value === "string" && value.trim().length > 0;
   const optionalText = value => value === undefined || typeof value === "string";
@@ -79,6 +81,11 @@ const PLACI_STUDY = (() => {
       || !validTable(value.drafts, draft => isObject(draft) && typeof draft.answer === "string" && typeof draft.notes === "string")
       || !Array.isArray(value.history) || !value.history.every(validHistory)
       || ![1, 1.1, 1.2].includes(value.font)) throw new Error("Algunes dades de la còpia tenen un format incorrecte.");
+    const topicProgress = value.topicProgress === undefined ? {} : value.topicProgress;
+    const topicKeys = new Set(PLACI_BANK.topics.map(topic => String(topic.id)));
+    if (!isObject(topicProgress) || !Object.entries(topicProgress).every(([key, level]) => topicKeys.has(key) && topicLevels.includes(level))) {
+      throw new Error("Els estats del mapa d’estudi no tenen un format compatible.");
+    }
     const bank = checkBank(value.bank);
     const byId = new Map([...PLACI_BANK.items, ...bank].map(item => [item.id, item]));
     const session = value.session;
@@ -92,7 +99,7 @@ const PLACI_STUDY = (() => {
         || !validTable(session.noteDrafts, note => typeof note === "string")
         || (session.deadline !== null && !Number.isFinite(session.deadline))) throw new Error("La sessió de la còpia és incompatible.");
     }
-    return { ...fresh(), notes: value.notes, favorites: value.favorites, marks: value.marks, cards: value.cards,
+    return { ...fresh(), notes: value.notes, favorites: value.favorites, marks: value.marks, topicProgress, cards: value.cards,
       drafts: value.drafts, history: value.history, bank, session, font: value.font };
   }
 
@@ -140,5 +147,5 @@ const PLACI_STUDY = (() => {
     };
     return "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n");
   }
-  return { types, difficulty, marks, id, now, fresh, checkBank, restore, load, save, shuffled, grade, canReveal, toCsv };
+  return { types, difficulty, marks, topicLevels, id, now, fresh, checkBank, restore, load, save, shuffled, grade, canReveal, toCsv };
 })();
