@@ -3,6 +3,7 @@
 (() => {
   const B = PLACI_BANK;
   const S = PLACI_STUDY;
+  const W = PLACI_WRITING;
   const main = document.querySelector("#main");
   const sidebar = document.querySelector("#sidebar");
   const topbar = document.querySelector("#topbar");
@@ -65,6 +66,10 @@
   const fmt = number => new Intl.NumberFormat("ca", { maximumFractionDigits: 2 }).format(number);
   const date = value => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat("ca", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value)) : "Data desconeguda";
   const countText = (count, singular, plural) => count + " " + (count === 1 ? singular : plural);
+  const duration = seconds => {
+    const time = Math.round(seconds);
+    return Math.floor(time / 60) + " min " + (time % 60) + " s";
+  };
   const list = (items, tag = "ul") => "<" + tag + ">" + items.map(item => "<li>" + h(item) + "</li>").join("") + "</" + tag + ">";
   const link = (label, href, kind = "button primary", image = "") => '<a class="' + kind + '"' + attr("href", href) + ">" + (image ? icon(image, 18) : "") + h(label) + "</a>";
   const btn = (label, action, kind = "button secondary", target = "", image = "", extra = "") => '<button type="button" class="' + kind + '"' + attr("data-action", action) + (target ? attr("data-id", target) : "") + extra + ">" + (image ? icon(image, 17) : "") + h(label) + "</button>";
@@ -79,7 +84,7 @@
     ["temari", "Temari i recursos", "book"], ["quadern", "Quadern personal", "note"],
     ["progres", "Estadístiques", "chart"]
   ];
-  const modeNames = { exam: "Mode examen", study: "Mode estudi" };
+  const modeNames = { study: "Mode estudi", ...Object.fromEntries(Object.entries(W.modes).map(([id, [label]]) => [id, label])) };
   const resultStatus = { correct: "Encert", wrong: "Error", blank: "En blanc" };
   const studyStatus = {
     0: { name: "Pendent", plural: "pendents", glyph: "study-empty" },
@@ -89,8 +94,8 @@
   const topicLevel = topic => data.topicProgress[topic.id] || 0;
   const nextLevel = level => S.topicLevels[(S.topicLevels.indexOf(level) + 1) % S.topicLevels.length];
   const view = () => {
-    const [page, detail = ""] = location.hash.slice(1).split("/");
-    return [page || "inici", detail];
+    const [page, detail = "", item = ""] = location.hash.slice(1).split("/");
+    return [page || "inici", detail, item];
   };
   const go = path => location.hash === "#" + path ? render() : (location.hash = path);
   const norm = string => String(string || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
@@ -286,7 +291,8 @@
       (item.suggested_time_minutes ? " · " + h(item.suggested_time_minutes) + " min orientatius" : "") +
       '</small></div><div class="exercise-actions">' +
       btn("", "favorite", "icon-btn favorite", item.id, "bookmark", ' aria-label="Desa com a favorit" aria-pressed="' + Boolean(data.favorites[item.id]) + '"') +
-      btn(item.type === "practical_case" ? "Obre el cas" : "Practica", "open-item", "button secondary compact", item.id) + '</div></article>';
+      btn(item.type === "practical_case" ? "Obre el cas" : item.type === "written" ? "Tria un mode" : "Practica",
+        "open-item", "button secondary compact", item.id) + '</div></article>';
   }
   function bankResults() {
     const f = transient.bankFilters;
@@ -328,24 +334,54 @@
       labelSelect("order", "Ordre", option("tema", "Per tema", f.order) + option("aleatori", "Aleatori", f.order)) + "</div></details>" +
       btn("Restableix filtres", "reset-filters", "text-link") + '</form><div id="bank-results">' + bankResults() + "</div>";
   }
-  function development() {
-    const items = allItems().filter(item => item.type === "written" && item.topic_ids[0] >= 13);
-    items.sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
-    return header("Desenvolupament breu", "Respon preguntes curtes del temari específic. En lliurar, consulta l’esquema i la resposta model i avalua’t amb la rúbrica.") +
-      '<div class="callout">' + square("pen", "blue") + '<div><strong>Pràctica de la part teòrica</strong>' +
-      '<p>L’extensió, el temps i la puntuació de cada pregunta són orientatius.</p></div></div>' +
-      '<div class="exercise-stack section">' + items.map(itemCard).join("") + "</div>";
+  const writingCandidates = (topic = "") => allItems().filter(item => item.type === "written" &&
+    (!topic || item.topic_ids.includes(Number(topic)))).sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
+  const verbFor = item => item.writing?.verb || W.identifyVerb(item.prompt);
+  const confidential = mode => ["outline", "autonomous", "exam"].includes(mode);
+  function writingModeDialog(item) {
+    showDialog("Com vols practicar?", '<form id="written-mode-form"' + attr("data-id", item.id) +
+      '><p>' + h(item.prompt) + '</p><label class="field"><span>Temps (minuts, opcional)</span>' +
+      '<input type="number" name="minutes" min="1" max="240" placeholder="Sense límit"></label><div class="writing-modes">' +
+      Object.entries(W.modes).map(([id, [title, description]]) => '<button class="writing-mode" type="submit" name="mode"' +
+        attr("value", id) + '><strong>' + h(title) + '</strong><span>' + h(description) + '</span></button>').join("") + "</div></form>");
+  }
+  function writingGuide() {
+    const definitions = rows => '<dl class="writing-definitions">' + rows.map(([title, detail]) =>
+      "<div><dt>" + h(title) + "</dt><dd>" + h(detail) + "</dd></div>").join("") + "</dl>";
+    return '<details class="panel panel-pad section"><summary>Guia per estructurar la resposta</summary>' +
+      '<p>Comença amb la resposta directa. Tria els blocs que t’ajudin a justificar-la i cita les fonts quan siguin pertinents. Com a exercici, pots provar un format de 120–180 paraules o un de 180–250 si et cal més desenvolupament.</p>' +
+      '<p>L’estructura, l’extensió i la rúbrica són orientacions d’entrenament.</p>' +
+      definitions(W.blocks) + '<h3>Què demana cada verb</h3>' + definitions(Object.values(W.verbs)) + "</details>";
+  }
+  function development(detail) {
+    if (detail === "progres") return writingProgress();
+    const topic = topicById(detail);
+    const items = writingCandidates(topic?.id);
+    return header("Desenvolupament breu", topic ? "Tema " + topic.id + " · " + topic.title : "Entrena la resposta escrita de la part teòrica.",
+        link("Progrés d’escriptura", "#desenvolupament/progres", "button secondary", "chart")) +
+      '<div class="panel panel-pad"><div class="actions writing-toolbar">' +
+      labelSelect("writing-topic", "Tema", topicsOptions(topic?.id || "", "")) +
+      btn("Tria una pregunta a l’atzar", "random-written", "button primary", topic?.id, "pen", items.length ? "" : " disabled") +
+      '</div></div>' + writingGuide() +
+      '<div class="exercise-stack section">' + (items.length ? items.map(itemCard).join("") :
+        cardEmpty("pen", "Cap pregunta escrita vinculada", "Tria un altre tema o consulta els exercicis del banc.")) + "</div>";
   }
   function practical() {
     return header("Supòsits pràctics", "Practica decisions tècniques d’acció comunitària a partir de casos situats a l’Anoia.") +
       '<div class="callout">' + square("briefcase", "peach") + '<div><strong>Prova pràctica · 40 punts</strong><p>Mínim oficial de 20 punts. En cada cas, la rúbrica i el temps suggerit són orientatius.</p></div></div>' +
       '<div class="exercise-stack section">' + allItems().filter(item => item.type === "practical_case").map(itemCard).join("") + "</div>";
   }
-  function simulation() {
+  function simulation(detail) {
+    const written = itemById(detail);
+    const selected = written?.type === "written" ? written : null;
+    const kind = selected ? "written" : "test";
+    const minutes = selected ? transient.simMinutes || "" : "";
+    delete transient.simMinutes;
     return header("Simulacres", "Prepara una sessió amb el nombre de preguntes, els temes i el temps que necessites.") +
       '<div class="sim-grid"><form id="sim-form" class="panel panel-pad"><h2>Configura el simulacre</h2><div class="form-grid">' +
-      labelSelect("kind", "Tipus de prova", option("test", "Teòrica · tipus test", "test") + option("written", "Teòrica · desenvolupament breu") +
-        option("practical_case", "Pràctica · supòsit") + option("combined", "Combinada · test i supòsit")) +
+      labelSelect("kind", "Tipus de prova", option("test", "Teòrica · tipus test", kind) + option("written", "Teòrica · desenvolupament breu", kind) +
+        option("mixed", "Teòrica · test i desenvolupament") + option("practical_case", "Pràctica · supòsit") +
+        option("combined", "Combinada · test, supòsit i desenvolupament opcional")) +
       labelSelect("mode", "Mode", option("exam", "Mode examen", "exam") + option("study", "Mode estudi")) +
       '<div id="sim-test-controls" class="form-grid wide">' + labelSelect("scope", "Part del temari", scopeOptions()) +
       labelSelect("topic", "Tema del test", topicsOptions("")) +
@@ -353,17 +389,24 @@
       '<details class="wide"><summary>Combina diversos temes</summary><div class="actions">' +
       labelSelect("extraTopic", "Tema addicional", topicsOptions("", "", "Tria un tema")) +
       btn("Afegeix el tema", "add-topic", "button secondary compact", "", "plus") + '</div><div class="actions" id="extra-topics"></div></details>' +
-      '<label class="field"><span>Nombre de preguntes</span><input type="number" name="count" min="1" value="10" required><small id="sim-availability"></small></label></div>' +
-      '<label class="field" id="sim-item-control" hidden><span>Pregunta curta</span><select name="item"></select></label>' +
-      '<label class="field"><span>Temps (minuts, opcional)</span><input type="number" name="minutes" min="1" max="240" placeholder="Sense límit"><small>Durada de pràctica configurable.</small></label>' +
+      '<label class="field"><span>Nombre de preguntes de test</span><input type="number" name="count" min="1" value="10" required><small id="sim-availability"></small></label></div>' +
+      '<div id="sim-written-controls" class="form-grid wide" hidden>' +
+      labelSelect("writtenTopic", "Tema del desenvolupament", topicsOptions(selected?.topic_ids[0], "")) +
+      '<label class="field"><span>Nombre de preguntes de desenvolupament</span><input type="number" name="writtenCount" min="1" value="1" required><small id="sim-written-availability"></small></label>' +
+      '<label class="field wide" id="sim-written-pick"><span>Pregunta de desenvolupament</span><select name="writtenItem">' +
+      (selected ? option(selected.id, selected.title, selected.id) : "") + '</select></label></div>' +
+      '<label class="field" id="sim-item-control" hidden><span>Supòsit pràctic</span><select name="item"></select></label>' +
+      '<label class="field"><span>Temps (minuts, opcional)</span><input type="number" name="minutes" min="1" max="240" placeholder="Sense límit"' +
+      attr("value", minutes) + '><small>Durada de pràctica configurable.</small></label>' +
       '</div><div class="actions"><button type="submit" class="button primary">' + icon("timer", 18) + ' Inicia el simulacre</button>' +
       (data.session ? link("Reprèn la sessió", "#sessio", "text-link") : "") + '</div></form>' +
       '<section class="panel panel-pad sim-rules"><h2>Puntuació de l’oposició</h2><div><strong>Teòrica</strong><b>20 punts</b><p>Mínim de 10. Les respostes errònies i en blanc puntuen 0.</p></div>' +
       '<div><strong>Pràctica</strong><b>40 punts</b><p>Mínim de 20. El tribunal pot plantejar un o diversos supòsits.</p></div>' +
       '<p>En una prova combinada cal assolir cada mínim. La fase posterior de concurs té un màxim propi de 30 punts.</p>' +
+      '<p>En aquest simulador, els 20 punts de teoria es reparteixen a parts iguals entre les preguntes de test i de desenvolupament seleccionades. Cada resposta escrita es revisa per separat amb la seva rúbrica.</p>' +
       '<p>La longitud, el temps i les quatre opcions del banc formen part del format de pràctica.</p>' + external(B.ref("generals", "Apartats 6–8, p. 9–11", "#page=9")) + "</section></div>";
   }
-  function updateSimulation() {
+  function updateSimulation({ clamp = true } = {}) {
     const form = document.querySelector("#sim-form");
     if (!form) return;
     const scope = form.elements.scope.value;
@@ -375,9 +418,11 @@
     }
     const config = new FormData(form);
     const kind = config.get("kind");
-    const hasTest = ["test", "combined"].includes(kind);
+    const hasTest = ["test", "mixed", "combined"].includes(kind);
+    const hasWritten = ["written", "mixed", "combined"].includes(kind);
+    const hasPractical = ["practical_case", "combined"].includes(kind);
     const countField = form.elements.count;
-    const count = testCandidates(config).length;
+    const count = hasTest ? testCandidates(config).length : 0;
     form.querySelector("#sim-test-controls").hidden = !hasTest;
     countField.disabled = !hasTest || count === 0;
     countField.max = count || 1;
@@ -386,14 +431,38 @@
     form.querySelector("#extra-topics").innerHTML = [...transient.extraTopics].map(id => btn("Tema " + id + " · Treu", "remove-topic", "button quiet compact",
       String(id), "close", attr("aria-label", "Treu el tema " + id + " · " + topicById(id).title))).join("");
     const itemControl = form.querySelector("#sim-item-control");
-    itemControl.hidden = kind === "test";
-    itemControl.querySelector("span").textContent = kind === "written" ? "Pregunta curta" : "Supòsit pràctic";
-    const type = kind === "written" ? kind : "practical_case";
-    const options = allItems().filter(item => item.type === type).sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
+    itemControl.hidden = !hasPractical;
+    const options = allItems().filter(item => item.type === "practical_case").sort((a, b) => a.topic_ids[0] - b.topic_ids[0]);
     const itemSelect = form.elements.namedItem("item");
     const pick = itemSelect.value;
     itemSelect.innerHTML = options.map(item => option(item.id, "Tema " + item.topic_ids[0] + " · " + item.title, pick)).join("");
-    form.querySelector('[type="submit"]').disabled = (hasTest && !count) || (kind !== "test" && !options.length);
+    itemSelect.disabled = !hasPractical;
+    const writtenList = writingCandidates(form.elements.writtenTopic.value);
+    const writtenField = form.elements.writtenCount;
+    const minimum = kind === "combined" ? 0 : 1;
+    if (form.dataset.kind !== kind && hasWritten) writtenField.value = minimum;
+    form.dataset.kind = kind;
+    writtenField.min = minimum;
+    writtenField.max = writtenList.length || minimum;
+    if (clamp && writtenList.length && writtenField.value !== "") {
+      writtenField.value = Math.max(minimum, Math.min(Number(writtenField.value), writtenList.length));
+    } else if (!writtenList.length && kind === "combined") {
+      writtenField.value = 0;
+    }
+    writtenField.disabled = !hasWritten || !writtenList.length;
+    form.querySelector("#sim-written-controls").hidden = !hasWritten;
+    form.querySelector("#sim-written-availability").textContent = countText(writtenList.length, "pregunta disponible", "preguntes disponibles");
+    const writtenSelect = form.elements.writtenItem;
+    const writtenPick = writtenSelect.value;
+    const canPick = hasWritten && Number(writtenField.value) === 1 && writtenList.length > 0;
+    writtenSelect.innerHTML = option("", "A l’atzar", writtenPick) +
+      writtenList.map(item => option(item.id, "Tema " + item.topic_ids[0] + " · " + item.title, writtenPick)).join("");
+    writtenSelect.disabled = !canPick;
+    form.querySelector("#sim-written-pick").hidden = !canPick;
+    form.elements.mode.disabled = hasWritten && (kind !== "combined" || Number(writtenField.value) > 0);
+    if (form.elements.mode.disabled) form.elements.mode.value = "exam";
+    form.querySelector('[type="submit"]').disabled = (hasTest && !count) || (hasPractical && !options.length) ||
+      (hasWritten && minimum > 0 && !writtenList.length);
   }
   function testCandidates(config) {
     const topics = new Set(transient.extraTopics);
@@ -428,7 +497,8 @@
         (alert ? '<div class="callout section">' + square("circle", "peach") + '<div><strong>' + h(alert.title) + '</strong><p>' + h(alert.text) + "</p></div></div>" : "") +
         '<section class="section panel panel-pad"><h2>' + (exercises.length ? "Fonts per estudiar aquest tema" : "Fonts inicials per preparar aquest tema") + "</h2>" +
         sources([B.ref("bases", "Base cinquena · temari"), ...topic.references]) + '</section><section class="section"><div class="section-head"><h2>Exercicis vinculats</h2>' +
-        '<p>' + (exercises.length ? countText(exercises.length, "exercici", "exercicis") + " · " + countText(related.length, "transversal", "transversals") : "Tema pendent de cobertura al banc.") + '</p></div>' +
+        '<p>' + (exercises.length ? countText(exercises.length, "exercici", "exercicis") + " · " + countText(related.length, "transversal", "transversals") : "Tema pendent de cobertura al banc.") + '</p>' +
+        link("Practica el desenvolupament d’aquest tema", "#desenvolupament/" + topic.id, "text-link", "pen") + '</div>' +
         '<div class="exercise-stack">' + exercises.map(itemCard).join("") + "</div></section>";
     }
     return header("Temari i recursos", "Els 12 temes generals i els 48 temes específics de la plaça PLACI.", link("Fonts i criteris", "#temari/fonts", "button secondary", "file")) +
@@ -519,6 +589,7 @@
     return header("Estadístiques", "Revisa l’evolució de les sessions i detecta quins temes vols reforçar.",
       btn("Repàs d’errors i blancs", "review", "button secondary", "", "target")) +
       '<section class="panel panel-pad"><div class="split section-head"><h2>Historial de resultats</h2>' +
+      link("Progrés d’escriptura", "#desenvolupament/progres", "text-link", "pen") +
       (data.history.length ? '<span class="muted">Temps mitjà per resposta de test · ' + (mean === null ? "—" : mean + " s") + "</span>" : "") + "</div>" +
       recent([...data.history].reverse()) + '</section>' + (trend.length ? '<section class="panel panel-pad section"><h2>Evolució dels últims resultats</h2>' +
         barRows(trend.map(({ entry, part }) => ['<a href="#correccio/' + h(entry.id) + '">' + h(date(entry.completedAt) + " · " +
@@ -533,6 +604,73 @@
         : '<p class="muted">Quan desis una autoavaluació pràctica, podràs comparar les puntuacions per criteri.</p>') + "</section>";
   }
 
+  function writingProgress() {
+    const items = writingCandidates();
+    const byItem = new Map(items.map(item => [item.id, []]));
+    const attempts = [];
+    for (const entry of data.history) {
+      for (const part of entry.parts) {
+        if (part.type !== "written" || !part.answer.trim() || !byItem.has(part.itemId)) continue;
+        const row = { entry, part };
+        byItem.get(part.itemId).push(row);
+        attempts.push(row);
+      }
+    }
+    const questions = items.filter(item => byItem.get(item.id).length).length;
+    const timed = attempts.filter(({ part }) => part.seconds !== undefined);
+    const average = timed.length ? duration(timed.reduce((sum, { part }) => sum + part.seconds, 0) / timed.length) : "—";
+    const rewrites = new Set(attempts.filter(({ entry }) => entry.parent).map(({ part }) => part.itemId)).size;
+    const trend = attempts.filter(({ part }) => part.evaluated).slice(-8);
+    const weakCriteria = rows => {
+      const counts = new Map();
+      for (const { part } of rows) {
+        if (!part.evaluated || !part.writingRubric) continue;
+        for (const criterion of part.writingRubric) {
+          if (Number(part.assessment.criteria[criterion.id]) > 1) continue;
+          counts.set(criterion.id, { ...criterion, count: (counts.get(criterion.id)?.count || 0) + 1 });
+        }
+      }
+      return [...counts.values()].sort((a, b) => b.count - a.count);
+    };
+    const recurring = weakCriteria(attempts).filter(row => row.count > 1);
+    const topics = B.topics.map(topic => ({ ...topic, questions: items.filter(item => item.topic_ids.includes(topic.id)) }))
+      .filter(topic => topic.questions.length);
+    const metrics = [["Preguntes practicades", questions], ["Pendents", items.length - questions],
+      ["Temps mitjà de resposta", average], ["Preguntes reescrites", rewrites]];
+    const attemptLink = ({ entry, part }, index, all) =>
+      '<li>' + link((index === all.length - 1 ? "Última resposta" : "Versió " + (index + 1)) + " · " +
+        date(entry.completedAt) + " · " + (part.evaluated ? fmt(part.score) + "/20" : "Pendent de valorar"),
+        "#correccio/" + entry.id + "/" + part.itemId, "text-link") + '</li>';
+    return link("Torna a desenvolupament breu", "#desenvolupament", "text-link back-link") +
+      header("Progrés d’escriptura", "Consulta els intents i decideix quines respostes o criteris vols tornar a treballar.") +
+      '<div class="writing-metrics">' + metrics.map(([label, amount]) =>
+        '<div class="panel panel-pad"><strong>' + h(amount) + '</strong><span>' + h(label) + '</span></div>').join("") + '</div>' +
+      '<div class="form-grid writing-progress section"><section class="panel panel-pad"><h2>Evolució de les valoracions</h2>' +
+      (trend.length ? '<div class="bars">' + trend.map(({ entry, part }) => '<div><div class="split">' +
+        link(itemById(part.itemId).title + " · " + date(entry.completedAt), "#correccio/" + entry.id + "/" + part.itemId, "text-link") +
+        '<span>' + fmt(part.score) + '/20</span></div><progress value="' + part.score + '" max="20" aria-label="Puntuació orientativa"></progress></div>').join("") +
+        "</div>" : '<p class="muted">Les respostes que valoris apareixeran aquí.</p>') +
+      '</section><section class="panel panel-pad"><h2>Criteris que es repeteixen com a punts febles</h2>' +
+      (recurring.length ? list(recurring.map(row => row.label + " · " + countText(row.count, "resposta", "respostes") + ". " + row.hint)) :
+        '<p class="muted">Aquí apareixen els criteris marcats com a «Cal reforçar» o «No assolit» en dues respostes o més.</p>') +
+      '</section></div><section class="section"><h2>Preguntes per tema</h2><div class="exercise-stack">' +
+      topics.map(topic => {
+        const rows = topic.questions.flatMap(item => byItem.get(item.id));
+        const coverage = topic.questions.filter(item => byItem.get(item.id).length).length;
+        const targets = weakCriteria(rows).filter(row => ["precisio", "fonament", "sintesi", "aplicacio"].includes(row.id));
+        return '<details class="panel panel-pad writing-topic"><summary><span>' + h("Tema " + topic.id + " · " + topic.title) +
+          '</span>' + badge(coverage + "/" + topic.questions.length + " practicades", coverage ? "blue" : "neutral") + '</summary>' +
+          (targets.length ? '<p><strong>Criteris per reforçar</strong> · ' + h(targets.map(row => row.label).join(" · ")) + '</p>' : "") +
+          '<ul class="writing-attempts">' + topic.questions.map(item => {
+            const versions = byItem.get(item.id);
+            return '<li><div class="split"><strong>' + h(item.title) + '</strong>' +
+              badge(versions.length ? "Practicada" : "Pendent", versions.length ? "green" : "neutral") +
+              '</div>' + (versions.length ? '<ul>' + versions.map(attemptLink).join("") + '</ul>' :
+                btn("Tria un mode", "open-item", "text-link", item.id)) + '</li>';
+          }).join("") + '</ul></details>';
+      }).join("") + "</div></section>";
+  }
+
   function start(items, { mode = "study", minutes = 0, title, origin, parent = "" } = {}) {
     if (!items.length) return notice("No hi ha preguntes disponibles per a aquesta selecció.");
     if (data.session) {
@@ -540,12 +678,17 @@
         btn("Tanca", "close") + btn("Continua la sessió", "resume", "button primary") + '</div>');
       return;
     }
+    const [page, detail] = view();
     data.session = { id: S.id(), ids: items.map(item => item.id), index: 0, title: title || items[0].title,
-      origin: origin || view()[0], mode, parent, answers: {}, checked: {}, flags: {}, tally: {}, noteDrafts: {},
+      origin: origin || page, ...(detail && (!origin || origin === page) ? { originDetail: detail } : {}),
+      mode, parent, answers: {}, checked: {}, flags: {}, tally: {}, noteDrafts: {}, plans: {},
       openedAt: S.now(), deadline: minutes ? Date.now() + minutes * 60000 : null };
-    if (mode === "study" && items.length === 1 && data.drafts[items[0].id]) {
-      data.session.answers[items[0].id] = data.drafts[items[0].id].answer;
-      data.session.noteDrafts[items[0].id] = data.drafts[items[0].id].notes;
+    const itemId = items[0].id;
+    const draft = data.drafts[itemId];
+    if (["study", "guided", "outline"].includes(mode) && items.length === 1 && draft) {
+      data.session.answers[itemId] = draft.answer;
+      data.session.noteDrafts[itemId] = draft.notes;
+      if (draft.plan) data.session.plans[itemId] = { ...draft.plan };
     }
     persist();
     activeStamp = null;
@@ -573,12 +716,48 @@
       (session.mode === "study" && !revealed ? btn("Comprova la resposta", "check-answer", "button secondary", "", "check", answer ? "" : " disabled") : "") +
       "</div>" + (revealed ? correctionTest(item, { status: answer === item.correct_option_id ? "correct" : answer ? "wrong" : "blank", answer }) : "");
   }
+  function writingDetails(item, rubric = W.getRubric(verbFor(item)), guided = false) {
+    const profile = item.writing;
+    const [verb, instruction] = W.verbs[verbFor(item)];
+    const topic = topicById(item.topic_ids[0]);
+    const related = item.topic_ids.slice(1).map(topicById);
+    const models = profile
+      ? [["Essencial", profile.essential], ["Complet", item.model_answer], ["Alt nivell A2", profile.excellent]]
+      : [["Resposta model", item.model_answer]];
+    return '<div class="guides writing-sheet"><details open><summary>Fitxa de la pregunta</summary><p>' +
+      link("Tema " + topic.id + " · " + topic.title, "#temari/" + topic.id, "text-link") + '</p>' +
+      (profile ? '<p><strong>Subtema</strong> · ' + h(profile.subtopic) + '</p>' : "") +
+      '<p><strong>Què demana la pregunta</strong> · ' + h(verb) + '. ' + h(instruction) + '</p>' +
+      (profile ? '<p><strong>Competències avaluades</strong> · ' + h(profile.evaluates) + '</p>' : "") +
+      (profile ? '<p><strong>Paraules clau</strong> · ' + h(profile.keywords.join(" · ")) + '</p>' : "") +
+      (profile?.application ? '<p><strong>Aplicació</strong> · ' + h(profile.application) + '</p>' : "") +
+      (related.length ? '<p><strong>Temes connectats</strong></p><ul>' + related.map(topic =>
+        "<li>" + link("Tema " + topic.id + " · " + topic.title, "#temari/" + topic.id, "text-link") + "</li>").join("") + "</ul>" : "") +
+      '</details><details' + (guided ? " open" : "") + '><summary>Esquema de resposta</summary>' + list(item.answer_outline, "ol") + "</details>" +
+      models.map(([label, answer]) => '<details><summary>' + h(label) + '</summary><p class="preline">' + h(answer) + '</p></details>').join("") +
+      '<details><summary>Criteris de revisió</summary>' + list(rubric.map(row => row.label + " (" + row.weight + " %) · " + row.hint)) +
+      '</details><details><summary>Errors habituals</summary>' + list(item.common_errors) + '</details>' + sources(item.source_refs) + "</div>";
+  }
+  function writingPlanner(item, session) {
+    return '<details class="section writing-planner"><summary>Pla de resposta opcional</summary><div class="writing-plan-fields">' +
+      Object.entries(W.planner).map(([id, [label, placeholder]]) => '<label class="field"><span>' + h(label) +
+        '</span><textarea rows="2"' + attr("data-plan", id) + attr("placeholder", placeholder) + ">" +
+        h(session.plans?.[item.id]?.[id]) + "</textarea></label>").join("") + '</div>' +
+      btn("Afegeix les idees a la resposta", "apply-plan", "button secondary compact", item.id) + "</details>";
+  }
   function showWritten(item, session) {
     const practical = item.type === "practical_case";
     const prompt = practical ? "<h3>Context</h3><p>" + h(item.context) + "</p><h3>Encàrrec</h3><p>" + h(item.assignment) +
       "</p><h3>Informació disponible</h3>" + list(item.available_information) + "<h3>Tasques</h3>" + list(item.tasks, "ol") : '<p class="question-prompt">' + h(item.prompt) + "</p>";
-    return '<div class="written-prompt">' + prompt + '</div><label class="field editor"><span>La teva resposta</span>' +
-      '<textarea id="written-answer" rows="12" placeholder="Estructura la resposta aquí…">' + h(session.answers[item.id]) + '</textarea></label>' +
+    const hasPlan = !practical && ["guided", "outline", "study"].includes(session.mode);
+    const showGuide = !practical && session.mode === "guided";
+    return '<div class="written-prompt">' + prompt + '</div>' +
+      (hasPlan ? '<p class="writing-instruction"><strong>' + h(W.verbs[verbFor(item)][0]) + '</strong> · ' +
+        h(W.verbs[verbFor(item)][1]) + '</p>' + writingPlanner(item, session) : "") +
+      (showGuide ? writingDetails(item, undefined, true) : "") + '<label class="field editor"><span>La teva resposta</span>' +
+      '<textarea id="written-answer" rows="12" placeholder="Escriu aquí la resposta…">' + h(session.answers[item.id]) + '</textarea></label>' +
+      (!practical && !["exam", "autonomous"].includes(session.mode) ? '<p id="word-count" class="muted small">' +
+        countText(W.wordCount(session.answers[item.id] || ""), "paraula", "paraules") + '</p>' : "") +
       '<details class="section"><summary>Notes de treball</summary><label class="field"><span>Notes de l’esborrany</span><textarea rows="4" id="draft-notes">' +
       h(session.noteDrafts?.[item.id]) + '</textarea></label></details><div class="actions">' +
       btn("Desa l’esborrany", "save-draft", "button secondary compact", item.id) + '<span class="muted small">Els canvis de la sessió es desen automàticament.</span></div>';
@@ -587,6 +766,7 @@
     const session = data.session;
     if (!session) return header("Sessió d’estudi", "Inicia una pràctica o configura un simulacre.") + link("Ves a simulacres", "#simulacres");
     const item = itemById(session.ids[session.index]);
+    const promptOnly = ["exam", "autonomous"].includes(session.mode);
     const answered = session.ids.filter(id => Boolean(session.answers[id]?.trim())).length;
     const questionGrid = session.ids.map((id, index) => {
       const state = session.flags[id] ? "marked" : session.answers[id]?.trim() ? "answered" : "";
@@ -598,9 +778,11 @@
       badge(S.types[item.type]) + '</div>' + (session.deadline ? '<div class="clock">' + icon("timer", 18) + '<span id="session-clock" aria-label="Temps restant"></span></div>' : "") + '</div>' +
       header(session.title, "Pregunta " + (session.index + 1) + " de " + session.ids.length) +
       '<div class="session-layout"><section class="panel panel-pad question-panel"><div class="split question-heading"><div class="badges">' +
-      badge(S.difficulty[item.difficulty]) + (item.suggested_time_minutes ? badge(item.suggested_time_minutes + " min orientatius") : "") + '</div>' +
+      (promptOnly ? "" : badge(S.difficulty[item.difficulty]) +
+        (item.suggested_time_minutes ? badge(item.suggested_time_minutes + " min orientatius") : "")) + '</div>' +
       btn("", "favorite", "icon-btn favorite", item.id, "bookmark", ' aria-label="Desa com a favorit" aria-pressed="' + Boolean(data.favorites[item.id]) + '"') +
-      '</div><h2>' + h(item.title) + "</h2>" + (item.type === "multiple_choice" ? showQuestion(item, session) : showWritten(item, session)) +
+      '</div><h2>' + h(promptOnly ? "Enunciat" : item.title) + "</h2>" +
+      (item.type === "multiple_choice" ? showQuestion(item, session) : showWritten(item, session)) +
       '<div class="actions session-marks">' + btn(session.flags[item.id] ? "Treu la marca" : "Marca per revisar", "flag", "button secondary compact", item.id, "flag") +
       btn("Anotació i etiqueta", "note", "button quiet compact", item.id, "note") + '</div><div class="split session-footer">' +
       btn("Anterior", "question", "button secondary", String(session.index - 1), "", session.index === 0 ? " disabled" : "") +
@@ -627,52 +809,111 @@
     const tests = items.filter(item => item.type === "multiple_choice");
     const parts = tests.length ? [S.grade(tests, session.answers, session.tally)] : [];
     for (const item of items.filter(item => item.type !== "multiple_choice")) {
-      parts.push({ type: item.type, itemId: item.id, answer: session.answers[item.id] || "", notes: session.noteDrafts?.[item.id] || "",
-        ratings: {}, max: item.type === "practical_case" ? 40 : 20, score: 0, evaluated: false });
+      const written = item.type === "written";
+      const answer = session.answers[item.id] || "";
+      const blank = written && !answer.trim();
+      const plan = session.plans?.[item.id];
+      const writingRubric = written ? W.getRubric(verbFor(item)) : null;
+      const criteria = blank ? Object.fromEntries(writingRubric.map(row => [row.id, "0"])) : {};
+      parts.push({ type: item.type, itemId: item.id, answer, notes: session.noteDrafts?.[item.id] || "",
+        seconds: session.tally[item.id] || 0, ...(plan ? { plan } : {}),
+        ...(written ? { writingRubric, assessment: { criteria, points: {}, note: "" } } : {}),
+        ratings: {}, max: written ? 20 : 40, score: 0, evaluated: blank });
     }
+    const { score, max } = W.resultTotals(parts);
     data.history.push({ id: session.id, title: session.title, mode: session.mode, parent: session.parent, timed, completedAt: S.now(), parts,
-      score: parts.reduce((sum, part) => sum + part.score, 0), max: parts.reduce((sum, part) => sum + part.max, 0) });
+      score, max });
     data.session = null;
     persist();
     if (dialog.open) dialog.close();
     go("correccio/" + session.id);
     if (timed) notice("Temps esgotat. S’ha lliurat la sessió.");
   }
+  function writingAssessment(item, part) {
+    if (!part.answer.trim() && part.evaluated) return '<p class="rubric-feedback"><strong>Resposta en blanc · 0 / 20 punts</strong></p>';
+    const { criteria, points, note } = part.assessment;
+    const empty = option("", "Tria un nivell", "");
+    const form = '<form class="rubric writing-rubric" data-rubric="a2"' + attr("data-id", item.id) +
+      '><fieldset><legend>Rúbrica orientativa A2</legend><p class="muted">Compara la resposta amb la fitxa. Tria un nivell per a cada criteri i, si escau, anota evidències.</p>' +
+      '<div class="rating-key">' + list(W.ratingDescriptions) + '</div>' +
+      part.writingRubric.map(row => '<label><span><strong>' + h(row.label) + ' · ' + row.weight + ' %</strong><small>' +
+        h(row.hint) + '</small></span><select required name="criterion-' + row.id + '">' + empty +
+        ["3", "2", "1", "0"].map(level => option(level, W.ratings[level], criteria[row.id])).join("") + '</select></label>').join("") +
+      '</fieldset><details class="section"><summary>Marca encerts, omissions, errors i millores</summary><div class="writing-plan-fields">' +
+      item.answer_outline.map((point, index) => labelSelect("point-" + index, point, option("", "Sense marcar", points[index]) +
+        Object.entries(W.findings).map(([id, label]) => option(id, label, points[index])).join(""))).join("") +
+      '<label class="field"><span>Què canviaries i per què?</span><textarea rows="3" name="assessmentNote">' + h(note) +
+      '</textarea></label></div></details><div class="actions"><button type="submit" class="button primary">Desa l’autoavaluació</button>' +
+      (part.evaluated ? '<strong>' + fmt(part.score) + ' / 20 punts</strong>' : "") + "</div></form>";
+    if (!part.evaluated) return form;
+    const feedback = Object.fromEntries(Object.keys(W.findings).map(id => [id, []]));
+    for (const [index, status] of Object.entries(points)) {
+      const point = item.answer_outline[index];
+      if (point) feedback[status].push(point);
+    }
+    for (const row of part.writingRubric) {
+      const level = Number(criteria[row.id]);
+      if (level === 3) feedback.correct.push(row.label + " · " + W.ratings[level]);
+      if (level < 3) feedback.improve.push(row.label + " · " + W.ratings[level] + ". " + row.hint);
+    }
+    const level = part.score >= 18 ? "3" : part.score >= 13 ? "2" : part.score >= 7 ? "1" : "0";
+    return form + '<div class="rubric-feedback"><h3>Retorn de la teva revisió</h3><p><strong>Valoració global orientativa</strong> · ' +
+      h(W.ratings[level]) + '</p><div class="form-grid">' +
+      Object.entries(W.findings).map(([id, label]) => '<div><h4>' + h(label) + '</h4>' +
+        (feedback[id].length ? list(feedback[id]) : '<p class="muted">Cap marca desada.</p>') + '</div>').join("") +
+      '</div>' + (note ? '<p class="preline"><strong>Què canviaries i per què?</strong><br>' + h(note) + '</p>' : "") +
+      '<p><strong>Pas de repàs</strong> · ' + (feedback.improve.length
+        ? 'Tria un criteri a reforçar, busca el punt corresponent a la fitxa i reescriu aquest fragment. Després, compara les dues versions.'
+        : 'Prova de respondre la mateixa pregunta en pràctica autònoma i comprova si mantens la mateixa precisió.') + '</p></div>';
+  }
+  function legacyAssessment(item, part) {
+    const met = item.rubric.filter((criterion, index) => (part.ratings[index] || 0) > 0 && part.ratings[index] >= Math.ceil(criterion.max_points * .65));
+    const toImprove = item.rubric.filter(criterion => !met.includes(criterion));
+    const form = '<form class="rubric" data-rubric="legacy"' + attr("data-id", item.id) +
+      '><fieldset><legend>Rúbrica orientativa</legend><p class="muted">Valora cada criteri amb evidències de la resposta.</p>' +
+      item.rubric.map((criterion, index) => '<label><span><strong>' + h(criterion.criterion) + '</strong><small>' + h(criterion.indicator) + '</small></span><span class="rubric-value">' +
+        '<input type="number" min="0" max="' + criterion.max_points + '" name="r' + index + '" value="' + h(part.ratings[index] ?? 0) + '" required> / ' + criterion.max_points + '</span></label>').join("") +
+      '</fieldset><div class="actions"><button type="submit" class="button primary">Desa l’autoavaluació</button>' +
+      (part.evaluated ? '<strong>' + fmt(part.score) + " / " + h(part.max) + " punts</strong>" : "") + "</div></form>";
+    return form + (part.evaluated ? '<div class="form-grid rubric-feedback"><div><h3>Elements ben resolts</h3>' +
+      (met.length ? list(met.map(row => row.criterion)) : "<p>Marca evidències a la rúbrica quan revisis la resposta.</p>") +
+      '</div><div><h3>Aspectes per reforçar</h3>' + (toImprove.length ? list(toImprove.map(row => row.indicator)) : "<p>Has puntuat tots els criteris per sobre del llindar orientatiu.</p>") +
+      "</div></div>" : "");
+  }
   function correctionWritten(entry, part) {
     const item = itemById(part.itemId);
     if (!item) return cardEmpty("file", "Exercici no disponible", "L’intent es manté a l’historial.");
     const earlier = data.history.find(result => result.id === entry.parent)?.parts.find(previous => previous.itemId === part.itemId);
-    const met = item.rubric.filter((criterion, index) => (part.ratings[index] || 0) > 0 && part.ratings[index] >= Math.ceil(criterion.max_points * .65));
-    const toImprove = item.rubric.filter(criterion => !met.includes(criterion));
-    const actual = part.evaluated ? '<div class="form-grid rubric-feedback"><div><h3>Elements ben resolts</h3>' +
-      (met.length ? list(met.map(row => row.criterion)) : "<p>Marca evidències a la rúbrica quan revisis la resposta.</p>") +
-      '</div><div><h3>Aspectes per reforçar</h3>' + (toImprove.length ? list(toImprove.map(row => row.indicator)) : "<p>Has puntuat tots els criteris per sobre del llindar orientatiu.</p>") +
-      "</div></div>" : "";
-    return '<section class="section panel panel-pad"><div class="split section-head"><div><h2>' + h(item.title) + '</h2><p>Autoavaluació orientativa · ' +
-      h(part.max) + ' punts</p></div>' + btn("Reescriu la resposta", "rewrite", "button secondary", item.id, "pen") +
-      '</div><details><summary>La teva resposta</summary><p class="preline">' + h(part.answer || "En blanc") + '</p></details>' +
-      (earlier ? '<details><summary>Compara amb la resposta anterior' + (earlier.evaluated ? " · " + fmt(earlier.score) + "/" + earlier.max : "") +
-        '</summary><div class="form-grid"><div><h3>Versió anterior</h3><p class="preline">' + h(earlier.answer || "En blanc") +
-        '</p></div><div><h3>Versió actual</h3><p class="preline">' + h(part.answer || "En blanc") + "</p></div></div></details>" : "") +
-      '<form id="rubric-form" class="rubric" data-id="' + h(item.id) + '"><fieldset><legend>Rúbrica orientativa</legend><p class="muted">Valora cada criteri amb evidències de la resposta. Les puntuacions les introdueixes tu.</p>' +
-      item.rubric.map((criterion, index) => '<label><span><strong>' + h(criterion.criterion) + '</strong><small>' + h(criterion.indicator) + '</small></span><span class="rubric-value">' +
-        '<input type="number" min="0" max="' + criterion.max_points + '" name="r' + index + '" value="' + h(part.ratings[index] ?? 0) + '" required> / ' + criterion.max_points + '</span></label>').join("") +
-      '</fieldset><div class="actions"><button type="submit" class="button primary">Desa l’autoavaluació</button>' +
-      (part.evaluated ? '<strong>' + fmt(part.score) + " / " + h(part.max) + " punts</strong>" : "") + "</div></form>" + actual +
+    const written = part.type === "written";
+    const plan = Object.entries(part.plan || {}).filter(([, value]) => value.trim());
+    const details = written ? writingDetails(item, part.writingRubric) :
       '<div class="guides"><details open><summary>Esquema de resposta</summary>' + list(item.answer_outline, "ol") +
       '</details><details><summary>Resposta model</summary><p class="preline">' + h(item.model_answer) +
       '</p></details><details><summary>Errors habituals i alternatives</summary>' + list(item.common_errors) +
-      (item.alternatives?.length ? "<h3>Altres opcions raonables</h3>" + list(item.alternatives) : "") + "</details></div>" + sources(item.source_refs) + "</section>";
+      (item.alternatives?.length ? "<h3>Altres opcions raonables</h3>" + list(item.alternatives) : "") + "</details></div>" + sources(item.source_refs);
+    return '<section class="section panel panel-pad"><div class="split section-head"><div><h2>' + h(item.title) + '</h2><p>Autoavaluació orientativa · ' +
+      h(part.max) + ' punts' + (part.seconds === undefined ? "" : " · " + duration(part.seconds)) +
+      '</p></div>' + btn("Reescriu la resposta", "rewrite", "button secondary", item.id, "pen") +
+      '</div>' + (written ? '<p class="question-prompt">' + h(item.prompt) + '</p>' : "") +
+      '<details open><summary>La teva resposta</summary><p class="preline">' + h(part.answer || "En blanc") + '</p></details>' +
+      (plan.length ? '<details><summary>El teu pla de resposta</summary>' + list(plan.map(([id, value]) => W.planner[id][0] + " · " + value)) + '</details>' : "") +
+      (earlier ? '<details><summary>Compara amb la resposta anterior' + (earlier.evaluated ? " · " + fmt(earlier.score) + "/" + earlier.max : "") +
+        '</summary><div class="form-grid"><div><h3>Versió anterior</h3><p class="preline">' + h(earlier.answer || "En blanc") +
+        '</p></div><div><h3>Versió actual</h3><p class="preline">' + h(part.answer || "En blanc") + "</p></div></div></details>" : "") +
+      details + (part.writingRubric ? writingAssessment(item, part) : legacyAssessment(item, part)) + "</section>";
   }
-  function resultPage(id) {
-    if (data.session?.mode === "exam") {
-      return header("Correccions", "Les correccions es poden consultar quan acabis la sessió d’examen.") + link("Continua l’examen", "#sessio");
+  function resultPage(id, focusItem) {
+    if (confidential(data.session?.mode)) {
+      return header("Correccions", "Les correccions es poden consultar quan acabis la sessió.") + link("Continua la sessió", "#sessio");
     }
     const entry = data.history.find(item => item.id === id);
     if (!entry) return header("Correcció", "Aquest intent no és a l’historial local.") + link("Ves a estadístiques", "#progres");
     selectedResult = id;
     const pending = entry.parts.some(part => part.type !== "test" && !part.evaluated);
-    const passed = entry.parts.every(part => part.score >= part.max / 2);
+    const totals = W.resultTotals(entry.parts);
+    const practical = entry.parts.find(part => part.type === "practical_case");
+    const pendingTheory = entry.parts.some(part => part.type === "written" && !part.evaluated);
+    const passed = (!totals.theoryCount || totals.theory >= 10) && (!practical || totals.practice >= 20);
     const tests = entry.parts.find(part => part.type === "test");
     const testPanel = tests ? '<section class="section"><div class="split section-head"><h2>Correcció del test</h2>' +
       '<div class="badges">' + badge(countText(tests.correct, "encert", "encerts"), "green") + badge(countText(tests.wrong, "error", "errors"), "rose") + badge(tests.blank + " en blanc") + '</div></div>' +
@@ -689,19 +930,23 @@
     return link("Torna a estadístiques", "#progres", "text-link back-link") + header("Correcció", entry.title) + '<section class="panel panel-pad result-overview"><div>' +
       '<p class="muted">' + h(modeNames[entry.mode]) + ' · ' + h(date(entry.completedAt)) + '</p><h2>' + (pending ? "Autoavaluació pendent" : fmt(entry.score) + " / " + entry.max + " punts") + '</h2>' +
       (pending ? "<p>Puntua amb la rúbrica per completar el resultat orientatiu.</p>" : "<p>" + (passed ? "Has assolit el mínim de pràctica." : "Encara no has assolit el mínim de pràctica.") + "</p>") +
-      (entry.parts.length > 1 ? '<div class="badges">' + entry.parts.map(part => badge((part.type === "test" ? "Teòrica" : "Pràctica") + " · " +
-        (part.type !== "test" && !part.evaluated ? "pendent" : fmt(part.score) + "/" + part.max))).join("") + "</div>" : "") + "</div>" + square("target") + "</section>" +
-      testPanel + entry.parts.filter(part => part.type !== "test").map(part => correctionWritten(entry, part)).join("") +
+      (entry.parts.length > 1 ? '<div class="badges">' +
+        (totals.theoryCount ? badge("Teòrica · " + (pendingTheory ? "pendent" : fmt(totals.theory) + "/20")) : "") +
+        (practical ? badge("Pràctica · " + (practical.evaluated ? fmt(totals.practice) + "/40" : "pendent")) : "") +
+        "</div>" : "") + "</div>" + square("target") + "</section>" +
+      (!focusItem ? testPanel : "") + entry.parts.filter(part => part.type !== "test" && (!focusItem || part.itemId === focusItem))
+        .map(part => correctionWritten(entry, part)).join("") +
+      (focusItem ? link("Mostra tota la correcció", "#correccio/" + id, "text-link") : "") +
       (tests?.wrong || tests?.blank ? '<div class="section">' + btn("Practica errors i blancs", "review", "button secondary", "", "target") + "</div>" : "");
   }
 
   function render(focus = false) {
     accrue();
-    const [page, detail] = view();
+    const [page, detail, item] = view();
     shell(page);
     const pages = { inici: dashboard, mapa: studyMap, banc: bank, simulacres: simulation, desenvolupament: development, practics: practical,
       temari: topicPage, quadern: notebook, progres: statistics, sessio: sessionPage, correccio: resultPage };
-    main.innerHTML = (Object.hasOwn(pages, page) ? pages[page] : dashboard)(detail);
+    main.innerHTML = (Object.hasOwn(pages, page) ? pages[page] : dashboard)(detail, item);
     document.title = (nav.find(([route]) => route === page)?.[1] || "Preparació PLACI") + " · Oposicions Anoia";
     if (page === "simulacres") updateSimulation();
     if (page === "sessio" && data.session && !document.hidden) activeStamp = Date.now();
@@ -744,7 +989,15 @@
   function restoreBank(value) {
     if (!value || value.schema !== 1 || !Array.isArray(value.items)) throw new Error("Tria un fitxer JSON de banc amb schema: 1 i una llista items.");
     const existing = new Map(allItems().map(item => [item.id, item]));
-    const incoming = value.items.filter(item => !item || !existing.has(item.id) || JSON.stringify(item) !== JSON.stringify(existing.get(item.id)));
+    const incoming = value.items.filter(item => {
+      const current = item && existing.get(item.id);
+      if (!current) return true;
+      if (current.writing && item.writing === undefined) {
+        const { writing, ...legacy } = current;
+        return JSON.stringify(item) !== JSON.stringify(legacy);
+      }
+      return JSON.stringify(item) !== JSON.stringify(current);
+    });
     if (incoming.some(item => item && existing.has(item.id))) throw new Error("Ja hi ha un exercici amb un d’aquests identificadors i contingut diferent.");
     const valid = S.checkBank([...data.bank, ...incoming]);
     data.bank = valid;
@@ -833,7 +1086,15 @@
       case "favorite":
         if (data.favorites[target]) delete data.favorites[target]; else data.favorites[target] = true;
         persist(); refreshFavorite(target); break;
-      case "open-item": if (item) start([item]); break;
+      case "open-item":
+        if (item?.type === "written") writingModeDialog(item);
+        else if (item) start([item]);
+        break;
+      case "random-written": {
+        const [picked] = S.shuffled(writingCandidates(target));
+        if (picked) writingModeDialog(picked);
+        break;
+      }
       case "resume": dialog.close(); go("sessio"); break;
       case "review": runReview(); break;
       case "notebook": transient.notebook = target; render(); document.querySelector(".tab.active")?.focus(); break;
@@ -864,7 +1125,8 @@
       case "discard-ask":
         confirm("Tanca la sessió", "Les respostes de la sessió en curs es perdran. Els esborranys que hagis desat es conservaran.", "discard", "Tanca la sessió"); break;
       case "discard":
-        accrue(); data.session = null; persist(); dialog.close(); go(session?.origin || "inici"); break;
+        accrue(); data.session = null; persist(); dialog.close();
+        go((session?.origin || "inici") + (session?.originDetail ? "/" + session.originDetail : "")); break;
       case "flag":
         if (!session) break;
         if (session.flags[target]) delete session.flags[target]; else session.flags[target] = true;
@@ -878,15 +1140,28 @@
         document.querySelector(".correction")?.setAttribute("tabindex", "-1"); document.querySelector(".correction")?.focus(); break;
       case "save-draft":
         if (!session) break;
-        data.drafts[target] = { answer: session.answers[target] || "", notes: session.noteDrafts?.[target] || "" };
+        data.drafts[target] = { answer: session.answers[target] || "", notes: session.noteDrafts?.[target] || "",
+          ...(session.plans?.[target] ? { plan: { ...session.plans[target] } } : {}) };
         persist(); notice("Esborrany desat."); break;
+      case "apply-plan": {
+        const editor = document.querySelector("#written-answer");
+        const ideas = Object.keys(W.planner).map(id => session?.plans?.[target]?.[id]?.trim()).filter(Boolean);
+        if (!editor || !ideas.length) break;
+        editor.value = [editor.value.trimEnd(), ...ideas].filter(Boolean).join("\n\n");
+        editor.dispatchEvent(new Event("input", { bubbles: true }));
+        editor.focus();
+        break;
+      }
       case "rewrite": {
         const parent = data.history.find(entry => entry.id === selectedResult);
         const part = parent?.parts.find(row => row.itemId === target);
         if (part && item && !session) {
-          start([item], { parent: parent.id, origin: "progres" });
+          start([item], { mode: item.type === "written" ? "outline" : "study", parent: parent.id,
+            origin: item.type === "written" ? "desenvolupament" : "progres" });
           data.session.answers[target] = part.answer;
           data.session.noteDrafts[target] = part.notes;
+          if (part.plan) data.session.plans[target] = { ...part.plan };
+          else delete data.session.plans[target];
           persist();
         } else if (item) start([item]);
         break;
@@ -917,18 +1192,38 @@
 
   document.addEventListener("submit", event => {
     const form = event.target;
-    if (!["sim-form", "bank-filters", "note-form", "card-form", "rubric-form"].includes(form.id)) return;
+    if (!["sim-form", "bank-filters", "note-form", "card-form", "written-mode-form"].includes(form.id) && !form.dataset.rubric) return;
     event.preventDefault();
     const config = new FormData(form);
     if (form.id === "bank-filters") return;
+    if (form.id === "written-mode-form") {
+      const item = itemById(form.dataset.id);
+      const mode = event.submitter?.value;
+      if (!item || !Object.hasOwn(W.modes, mode)) return;
+      const minutes = Number(config.get("minutes"));
+      dialog.close();
+      if (mode === "exam") {
+        transient.simMinutes = minutes;
+        return go("simulacres/" + item.id);
+      }
+      return start([item], { mode, minutes, title: mode === "autonomous" ? "Pràctica autònoma" : item.title, origin: view()[0] });
+    }
     if (form.id === "sim-form") {
       const kind = config.get("kind");
       const count = Number(config.get("count"));
-      const candidates = ["test", "combined"].includes(kind) ? S.shuffled(testCandidates(config)).slice(0, count) : [];
-      const item = kind === "test" ? null : itemById(config.get("item"));
+      const candidates = ["test", "mixed", "combined"].includes(kind) ? S.shuffled(testCandidates(config)).slice(0, count) : [];
+      const writtenCount = Number(config.get("writtenCount"));
+      if (["written", "mixed", "combined"].includes(kind) && writtenCount > 0) {
+        const pick = config.get("writtenItem");
+        const items = writingCandidates(config.get("writtenTopic"));
+        candidates.push(...(pick && writtenCount === 1 ? items.filter(item => item.id === pick) : S.shuffled(items).slice(0, writtenCount)));
+      }
+      const item = itemById(config.get("item"));
       if (item) candidates.push(item);
-      const names = { test: "Simulacre teòric", written: "Simulacre de desenvolupament breu", practical_case: "Simulacre pràctic", combined: "Simulacre combinat" };
-      return start(candidates, { mode: config.get("mode"), minutes: Number(config.get("minutes")), title: names[kind], origin: "simulacres" });
+      const names = { test: "Simulacre teòric", written: "Simulacre de desenvolupament breu", mixed: "Simulacre teòric mixt",
+        practical_case: "Simulacre pràctic", combined: "Simulacre combinat" };
+      return start(candidates, { mode: writtenCount > 0 ? "exam" : config.get("mode") || "exam",
+        minutes: Number(config.get("minutes")), title: names[kind], origin: "simulacres" });
     }
     if (form.id === "note-form") {
       const target = config.get("target");
@@ -956,15 +1251,31 @@
     const item = itemById(form.dataset.id);
     const part = entry?.parts.find(candidate => candidate.itemId === item?.id);
     if (!part || !item) return;
-    part.ratings = Object.fromEntries(item.rubric.map((row, index) => [index, Number(config.get("r" + index))]));
-    part.score = Object.values(part.ratings).reduce((sum, score) => sum + score, 0);
+    if (part.writingRubric) {
+      const criteria = Object.fromEntries(part.writingRubric.map(row => [row.id, config.get("criterion-" + row.id)]));
+      if (!Object.values(criteria).every(level => Object.hasOwn(W.ratings, level))) return notice("Tria un nivell per a cada criteri.");
+      const points = {};
+      item.answer_outline.forEach((point, index) => {
+        const status = config.get("point-" + index);
+        if (Object.hasOwn(W.findings, status)) points[index] = status;
+      });
+      part.assessment = { criteria, points, note: config.get("assessmentNote").trim() };
+      part.score = W.assessedScore(part.writingRubric, criteria);
+    } else {
+      part.ratings = Object.fromEntries(item.rubric.map((row, index) => [index, Number(config.get("r" + index))]));
+      part.score = Object.values(part.ratings).reduce((sum, score) => sum + score, 0);
+    }
     part.evaluated = true;
-    entry.score = entry.parts.reduce((sum, current) => sum + current.score, 0);
-    persist(); render(); notice("Autoavaluació desada.");
+    entry.score = W.resultTotals(entry.parts).score;
+    persist(); render();
+    const updated = [...document.querySelectorAll("form[data-rubric]")].find(candidate => candidate.dataset.id === item.id);
+    updated?.querySelector("button[type=submit]")?.focus({ preventScroll: true });
+    notice("Autoavaluació desada.");
   });
 
   document.addEventListener("change", event => {
     const input = event.target;
+    if (input.name === "writing-topic") go("desenvolupament" + (input.value ? "/" + input.value : ""));
     if (input.form?.id === "sim-form") updateSimulation();
     if (input.form?.id === "bank-filters" && input.name !== "q") {
       if (input.name === "scope") {
@@ -985,6 +1296,7 @@
   });
   document.addEventListener("input", event => {
     const input = event.target;
+    if (input.form?.id === "sim-form" && input.name === "writtenCount") updateSimulation({ clamp: false });
     if (input.id === "topic-query") {
       transient.topicQuery = input.value;
       document.querySelector("#topic-results").innerHTML = topicResults();
@@ -994,10 +1306,20 @@
       document.querySelector("#bank-results").innerHTML = bankResults();
     }
     const session = data.session;
+    if (session && input.dataset.plan) {
+      const itemId = session.ids[session.index];
+      session.plans ||= {};
+      session.plans[itemId] ||= {};
+      session.plans[itemId][input.dataset.plan] = input.value;
+      deferSave();
+      return;
+    }
     if (!session || !["written-answer", "draft-notes"].includes(input.id)) return;
     const itemId = session.ids[session.index];
     if (input.id === "written-answer") {
       session.answers[itemId] = input.value;
+      const words = document.querySelector("#word-count");
+      if (words) words.textContent = countText(W.wordCount(input.value), "paraula", "paraules");
       const answered = document.querySelector(".controls > p");
       if (answered) answered.textContent = session.ids.filter(id => session.answers[id]?.trim()).length + " de " + session.ids.length + " amb resposta";
       const jump = document.querySelector(".jump.here");

@@ -276,6 +276,34 @@ details[open] > .field { margin-top: .54rem; }
 .rubric-value { white-space: nowrap; }
 .rubric input { width: 4.2rem; }
 .rubric-feedback { margin-top: .95rem; }
+.writing-toolbar { align-items: flex-end; }
+.writing-toolbar > .field { flex: 1 1 18rem; min-width: 0; }
+.writing-modes, .writing-plan-fields, .writing-definitions { display: grid; gap: .75rem; margin-block: .85rem; }
+.writing-modes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.writing-mode { display: grid; align-content: start; gap: .3rem; padding: .8rem; text-align: left; background: var(--surface, white);
+  border: 1px solid var(--line); border-radius: .65rem; }
+.writing-mode:hover, .writing-mode:focus-visible { border-color: var(--green); }
+.writing-mode span { color: var(--muted); font-size: .88rem; }
+.writing-definitions div { border-bottom: 1px solid var(--line); padding-bottom: .55rem; }
+.writing-definitions dt { font-weight: 700; }
+.writing-definitions dd { margin: .2rem 0 0; color: var(--muted); }
+.writing-instruction { margin-top: .8rem; }
+.writing-plan-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.writing-planner { border: 1px solid var(--line); border-radius: .65rem; padding: .75rem; }
+.writing-sheet { margin-block: .85rem; }
+.rating-key { margin-block: .65rem; color: var(--muted); font-size: .88rem; }
+.writing-rubric fieldset select { width: min(45%, 14rem); flex: 0 0 auto; }
+.writing-rubric .writing-plan-fields .field { display: grid; align-content: start; align-items: initial; justify-content: stretch; border: 0; }
+.writing-progress > section { min-width: 0; }
+.writing-progress .bars .split > span { flex-shrink: 0; }
+.writing-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .75rem; }
+.writing-metrics strong, .writing-metrics span { display: block; }
+.writing-metrics strong { color: var(--green); font-size: 1.3rem; }
+.writing-metrics span { color: var(--muted); }
+.writing-topic summary span:first-child { margin-right: .4rem; }
+.writing-topic summary .badge { white-space: nowrap; }
+.writing-attempts { padding-left: 1.25rem; }
+.writing-attempts > li { margin-block: .6rem; }
 .guides { margin-top: 1rem; }
 .guides details, .panel-pad > details { border-top: 1px solid var(--line); margin-top: .5rem; padding-top: .55rem; }
 details > p { margin-top: .5rem; }

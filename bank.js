@@ -251,6 +251,16 @@ const PLACI_BANK = (() => {
     ...item, reviewed_at: "2026-12-08", review_scope: "Revisió editorial i contrast amb les fonts indicades."
   })));
 
+  for (const item of items) {
+    if (item.type === "written") item.writing = PLACI_WRITING_PROFILES[item.id];
+  }
+  for (const item of PLACI_WRITING_ADDITIONS(ref)) {
+    const rubric = PLACI_WRITING.getRubric(item.writing.verb);
+    items.push({ ...item, type: "written", domain: domainFor(item.topic_ids[0]).title, status: "reviewed",
+      reviewed_at: "2026-12-09", review_scope: "Revisió editorial a partir de les fonts indicades.",
+      rubric: rubric.map(row => ({ criterion: row.label, max_points: row.weight / 5, indicator: row.hint })) });
+  }
+
   const studyTopics = PLACI_TOPICS.map(topic => {
     const available = items.filter(item => item.topic_ids.includes(topic.id));
     const direct = items.filter(item => item.topic_ids[0] === topic.id);
@@ -273,5 +283,5 @@ const PLACI_BANK = (() => {
     { title: "Eina de criteris inclusius · datació", text: "L’especificació l’identifica amb l’any 2023 i la versió pública enllaçada té un nom de fitxer datat el 15/10/2024. La mostra referencia la versió pública.", source: ref("eina", "Versió pública del Consell Comarcal") },
     { title: "Apunts de temari pendents d’incorporar", text: "La carpeta del projecte conté l’especificació. Per ampliar la mostra cal incorporar i indexar els nou fitxers d’apunts, i contrastar-los amb les fonts primàries.", source: ref("codi", "Fonts públiques de normativa social") }
   ];
-  return { version: "0.2.0", reviewedAt: "2026-12-08", items, topics: studyTopics, domains, alerts, ref };
+  return { version: "0.3.0", reviewedAt: "2026-12-09", items, topics: studyTopics, domains, alerts, ref };
 })();

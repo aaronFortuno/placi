@@ -17,6 +17,11 @@ const PLACI_STUDY = (() => {
   const safeId = value => typeof value === "string" && /^[-a-z0-9_]{1,60}$/i.test(value) && !["__proto__", "constructor", "prototype"].includes(value);
   const validSource = source => isObject(source) && isText(source.document) && optionalText(source.kind)
     && isText(source.location) && typeof source.url === "string" && /^https:\/\/[^\s]+$/i.test(source.url);
+  const W = PLACI_WRITING;
+  const validPlan = plan => isObject(plan) && Object.entries(plan).every(([key, text]) => Object.hasOwn(W.planner, key) && typeof text === "string");
+  const validWritingProfile = profile => isObject(profile) && Object.hasOwn(W.verbs, profile.verb)
+    && isText(profile.subtopic) && isText(profile.evaluates) && textList(profile.keywords)
+    && isText(profile.essential) && isText(profile.excellent) && optionalText(profile.application);
 
   function checkBank(items) {
     if (!Array.isArray(items) || items.length > 5000) throw new Error("El banc ha de contenir una llista de fins a 5.000 exercicis.");
@@ -44,7 +49,7 @@ const PLACI_STUDY = (() => {
       const max = practical ? 40 : 20;
       const valid = (practical
         ? isText(item.context) && isText(item.assignment) && textList(item.available_information) && textList(item.tasks)
-        : isText(item.prompt))
+        : isText(item.prompt) && (item.writing === undefined || validWritingProfile(item.writing)))
         && Number.isInteger(item.suggested_time_minutes) && item.suggested_time_minutes > 0 && item.suggested_time_minutes <= 240
         && isText(item.model_answer) && textList(item.answer_outline) && textList(item.common_errors)
         && (item.alternatives === undefined || textList(item.alternatives))
@@ -63,6 +68,16 @@ const PLACI_STUDY = (() => {
     const validTable = (table, validate) => isObject(table) && Object.entries(table).every(([key, item]) => safeId(key) && validate(item));
     const datedNote = note => isObject(note) && typeof note.text === "string" && typeof note.tags === "string" && isText(note.updatedAt);
     const scoreInRange = (score, max) => Number.isFinite(score) && score >= 0 && score <= max;
+    const writingRubric = rubric => Array.isArray(rubric) && rubric.length === 7 &&
+      new Set(rubric.map(row => row?.id)).size === 7 && rubric.every(row => isObject(row) && safeId(row.id)
+        && isText(row.label) && isText(row.hint) && Number.isInteger(row.weight) && row.weight > 0) &&
+      rubric.reduce((total, row) => total + row.weight, 0) === 100;
+    const validAssessment = (mark, rubric, evaluated) => isObject(mark)
+      && validTable(mark.criteria, level => typeof level === "string" && Object.hasOwn(W.ratings, level))
+      && Object.keys(mark.criteria).every(id => rubric.some(row => row.id === id))
+      && (!evaluated || rubric.every(row => Object.hasOwn(mark.criteria, row.id)))
+      && validTable(mark.points, status => typeof status === "string" && Object.hasOwn(W.findings, status))
+      && Object.keys(mark.points).every(key => /^\d+$/.test(key)) && typeof mark.note === "string";
     const validHistory = entry => isObject(entry) && safeId(entry.id) && isText(entry.title) && isText(entry.completedAt)
       && [20, 40, 60].includes(entry.max) && scoreInRange(entry.score, entry.max)
       && Array.isArray(entry.parts) && entry.parts.length > 0 && entry.parts.every(part => isObject(part)
@@ -72,13 +87,18 @@ const PLACI_STUDY = (() => {
           && ["correct", "wrong", "blank"].includes(result.status) && scoreInRange(result.seconds, Number.MAX_SAFE_INTEGER))
           : ["written", "practical_case"].includes(part.type) && safeId(part.itemId) && typeof part.answer === "string"
             && typeof part.notes === "string" && typeof part.evaluated === "boolean"
+            && (part.seconds === undefined || scoreInRange(part.seconds, Number.MAX_SAFE_INTEGER))
+            && (part.plan === undefined || validPlan(part.plan))
+            && (part.writingRubric === undefined || (part.type === "written" && writingRubric(part.writingRubric) &&
+              validAssessment(part.assessment, part.writingRubric, part.evaluated)))
             && validTable(part.ratings, points => Number.isInteger(points) && scoreInRange(points, part.max))));
     if (!validTable(value.notes, note => datedNote(note) &&
       (note.previous === undefined || (Array.isArray(note.previous) && note.previous.every(datedNote))))
       || !validTable(value.favorites, flag => flag === true)
       || !validTable(value.marks, mark => Object.hasOwn(marks, mark))
       || !Array.isArray(value.cards) || !value.cards.every(card => isObject(card) && safeId(card.id) && isText(card.front) && isText(card.back))
-      || !validTable(value.drafts, draft => isObject(draft) && typeof draft.answer === "string" && typeof draft.notes === "string")
+      || !validTable(value.drafts, draft => isObject(draft) && typeof draft.answer === "string" && typeof draft.notes === "string"
+        && (draft.plan === undefined || validPlan(draft.plan)))
       || !Array.isArray(value.history) || !value.history.every(validHistory)
       || ![1, 1.1, 1.2].includes(value.font)) throw new Error("Algunes dades de la còpia tenen un format incorrecte.");
     const topicProgress = value.topicProgress === undefined ? {} : value.topicProgress;
@@ -90,13 +110,15 @@ const PLACI_STUDY = (() => {
     const byId = new Map([...PLACI_BANK.items, ...bank].map(item => [item.id, item]));
     const session = value.session;
     if (session !== null) {
-      if (!isObject(session) || !safeId(session.id) || !isText(session.title) || !["study", "exam"].includes(session.mode)
+      if (!isObject(session) || !safeId(session.id) || !isText(session.title) || (session.mode !== "study" && !Object.hasOwn(W.modes, session.mode))
+        || !optionalText(session.originDetail)
         || !Array.isArray(session.ids) || session.ids.length === 0 || new Set(session.ids).size !== session.ids.length || !session.ids.every(itemId => byId.has(itemId))
         || !Number.isInteger(session.index) || session.index < 0 || session.index >= session.ids.length
         || !validTable(session.answers, answer => typeof answer === "string")
         || !validTable(session.checked, flag => flag === true) || !validTable(session.flags, flag => flag === true)
         || !validTable(session.tally, seconds => scoreInRange(seconds, Number.MAX_SAFE_INTEGER))
         || !validTable(session.noteDrafts, note => typeof note === "string")
+        || (session.plans !== undefined && !validTable(session.plans, validPlan))
         || (session.deadline !== null && !Number.isFinite(session.deadline))) throw new Error("La sessió de la còpia és incompatible.");
     }
     return { ...fresh(), notes: value.notes, favorites: value.favorites, marks: value.marks, topicProgress, cards: value.cards,
